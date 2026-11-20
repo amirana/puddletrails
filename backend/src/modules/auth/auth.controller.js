@@ -1,6 +1,18 @@
 import * as authService from "./auth.service.js";
 import ApiResponse from "../../common/utils/api-response.js";
 
+const refreshCookieOptions = () => {
+    const secure = process.env.NODE_ENV === "production";
+    return { httpOnly: true, secure, sameSite: secure ? "none" : "lax" };
+};
+
+const setRefreshCookie = (res, token) => {
+    res.cookie("refreshToken", token, {
+        ...refreshCookieOptions(),
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    });
+};
+
 const register = async (req, res) => {
     const user = await authService.register(req.body);
     const verificationEmailSent = user.verificationEmailSent;
@@ -26,13 +38,7 @@ const login = async (req, res) => {
         req.body,
     );
 
-    // Refresh token goes in httpOnly cookie — not accessible to JS
-    res.cookie("refreshToken", refreshToken, {
-        httpOnly: true,
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "none",
-    });
+    setRefreshCookie(res, refreshToken);
 
     // res.cookie("accessToken", accessToken, {
     //     httpOnly: true,
@@ -47,19 +53,14 @@ const refreshToken = async (req, res) => {
     const token = req.cookies?.refreshToken;
     const { accessToken, refreshToken } = await authService.refresh(token);
 
-    res.cookie("refreshToken", refreshToken, {
-        httpOnly: true,
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "none",
-    });
+    setRefreshCookie(res, refreshToken);
 
     ApiResponse.ok(res, "Token refreshed", { accessToken });
 };
 
 const logout = async (req, res) => {
     await authService.logout(req.user.id);
-    res.clearCookie("refreshToken");
+    res.clearCookie("refreshToken", refreshCookieOptions());
     ApiResponse.ok(res, "Logout successfully");
 };
 

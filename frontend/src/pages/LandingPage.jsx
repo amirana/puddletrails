@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import {
     ArrowDown,
     ArrowRight,
@@ -22,7 +22,9 @@ import demoVideo from "../assets/demo_video.mp4";
 import logo from "../assets/logo.webp";
 import autumnLeaf from "../assets/autumn-leaf.svg";
 import { buttonStyles } from "../components/ui/buttonStyles.js";
+import { AccountControls } from "../components/layout/AppHeader.jsx";
 import Footer from "../components/layout/Footer.jsx";
+import AuthContext from "../context/AuthContext.jsx";
 
 const primaryButton = buttonStyles();
 const iconTile =
@@ -31,6 +33,8 @@ const photoBadge =
     "inline-flex items-center gap-2 rounded-full bg-[#FFD34E] px-3 py-2 text-xs font-bold text-[#29201D] shadow-md";
 
 const LandingPage = () => {
+    const { user, authLoading } = useContext(AuthContext);
+    const planningPath = user ? "/dashboard" : "/signup";
     const pageRef = useRef(null);
 
     useEffect(() => {
@@ -81,21 +85,25 @@ const LandingPage = () => {
                             className="h-10 w-auto mix-blend-multiply sm:h-14"
                         />
                     </Link>
-                    <div className="flex shrink-0 items-center gap-1.5 sm:gap-4">
-                        <Link
-                            to="/login"
-                            className="inline-flex rounded-full px-2 py-2 text-xs font-semibold text-[#65554D] transition-colors hover:bg-[#FFF2E8] hover:text-[#29201D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#29201D] sm:px-3 sm:text-sm"
-                        >
-                            Log in
-                        </Link>
-                        <Link
-                            to="/signup"
-                            className={buttonStyles({ size: "compact" })}
-                        >
-                            Sign up{" "}
-                            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                        </Link>
-                    </div>
+                    {!authLoading && (user ? (
+                        <AccountControls onHomePage />
+                    ) : (
+                        <div className="flex shrink-0 items-center gap-1.5 sm:gap-4">
+                            <Link
+                                to="/login"
+                                className="inline-flex rounded-full px-2 py-2 text-xs font-semibold text-[#65554D] transition-colors hover:bg-[#FFF2E8] hover:text-[#29201D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#29201D] sm:px-3 sm:text-sm"
+                            >
+                                Log in
+                            </Link>
+                            <Link
+                                to="/signup"
+                                className={buttonStyles({ size: "compact" })}
+                            >
+                                Sign up{" "}
+                                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                            </Link>
+                        </div>
+                    ))}
                 </nav>
             </header>
 
@@ -122,7 +130,8 @@ const LandingPage = () => {
                         </p>
                         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                             <Link
-                                to="/signup"
+                                to={planningPath}
+                                inert={authLoading}
                                 className={buttonStyles({ size: "inline" })}
                             >
                                 Start planning{" "}
@@ -454,7 +463,8 @@ const LandingPage = () => {
                                 find them.
                             </p>
                             <Link
-                                to="/signup"
+                                to={planningPath}
+                                inert={authLoading}
                                 className={`${primaryButton} mt-7 w-fit`}
                             >
                                 Start your trip plan{" "}
@@ -486,7 +496,8 @@ const LandingPage = () => {
                             everyone can actually find.
                         </p>
                         <Link
-                            to="/signup"
+                            to={planningPath}
+                            inert={authLoading}
                             className={buttonStyles({
                                 size: "inline",
                                 className: "mt-7",
