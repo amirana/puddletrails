@@ -1,6 +1,10 @@
 import mongoose from "mongoose";
 import { CURRENCIES } from "../budget/budget.constants.js";
 
+const travelerSchema = new mongoose.Schema({
+    name: { type: String, trim: true, required: true, maxlength: 80 },
+});
+
 const tripSchema = new mongoose.Schema(
     {
         title: {
@@ -24,6 +28,7 @@ const tripSchema = new mongoose.Schema(
         description: {
             type: String,
         },
+        travelers: [travelerSchema],
         totalBudgetMinorUnits: {
             type: Number,
             min: 0,

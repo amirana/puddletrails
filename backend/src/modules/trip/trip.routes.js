@@ -5,6 +5,8 @@ import { authenticate } from "../auth/auth.middleware.js";
 import validate from "../../common/middleware/validate.middleware.js";
 import UpdateTripDto from "./dto/update-trip.dto.js";
 import TripDaysParamsDto from "./dto/trip-days-params.dto.js";
+import { TravelerDto, TravelerParamsDto } from "./dto/traveler.dto.js";
+import TripInvitationDto from "./dto/trip-invitation.dto.js";
 import * as itineraryController from "../itinerary/itinerary.controller.js";
 import * as activityController from "../itinerary/activity.controller.js";
 import * as dayCommentController from "../itinerary/day-comment.controller.js";
@@ -348,6 +350,35 @@ tripRoute.delete(
     tripController.removeTripMember,
 );
 
+tripRoute.post(
+    "/:tripId/travelers",
+    authenticate,
+    validate(TripDaysParamsDto, "params"),
+    loadMembership,
+    requireRole("owner"),
+    validate(TravelerDto),
+    tripController.addTraveler,
+);
+
+tripRoute.patch(
+    "/:tripId/travelers/:travelerId",
+    authenticate,
+    validate(TravelerParamsDto, "params"),
+    loadMembership,
+    requireRole("owner"),
+    validate(TravelerDto),
+    tripController.updateTraveler,
+);
+
+tripRoute.delete(
+    "/:tripId/travelers/:travelerId",
+    authenticate,
+    validate(TravelerParamsDto, "params"),
+    loadMembership,
+    requireRole("owner"),
+    tripController.removeTraveler,
+);
+
 tripRoute.delete(
     "/:tripId",
     authenticate,
@@ -361,6 +392,7 @@ tripRoute.post(
     authenticate,
     loadMembership,
     requireRole("owner"),
+    validate(TripInvitationDto),
     tripController.tripInvitation,
 );
 

@@ -47,6 +47,25 @@ const leaveTrip = async (req, res) => {
     ApiResponse.ok(res, "You left the trip");
 };
 
+const addTraveler = async (req, res) => {
+    const traveler = await tripService.addTraveler(req.params.tripId, req.body.name);
+    ApiResponse.created(res, "Traveler added", traveler);
+};
+
+const updateTraveler = async (req, res) => {
+    const traveler = await tripService.updateTraveler(
+        req.params.tripId,
+        req.params.travelerId,
+        req.body.name,
+    );
+    ApiResponse.ok(res, "Traveler updated", traveler);
+};
+
+const removeTraveler = async (req, res) => {
+    await tripService.removeTraveler(req.params.tripId, req.params.travelerId);
+    ApiResponse.ok(res, "Traveler removed");
+};
+
 const deleteTrip = async (req, res) => {
     const deletedTrip = await tripService.deleteTrip(
         req.params.tripId,
@@ -62,6 +81,7 @@ const tripInvitation = async (req, res) => {
         req.body.email,
         req.body.role,
         req.user.id,
+        req.body.travelerId,
     );
 
     ApiResponse.ok(res, "Trip invitation sent", invitation);
@@ -102,6 +122,9 @@ export {
     updateTripMember,
     removeTripMember,
     leaveTrip,
+    addTraveler,
+    updateTraveler,
+    removeTraveler,
     deleteTrip,
     tripInvitation,
     getInvitation,

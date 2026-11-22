@@ -44,7 +44,7 @@ const getTrips = async (userId) => {
 
     const trips = await Trip.find({
         $or: [{ owner: userId }, { _id: { $in: tripIds } }],
-    });
+    }).select("-travelers");
 
     return trips.map((trip) => {
         const membership = memberships.find(
@@ -79,11 +79,14 @@ const getTrip = async (tripId, userId) => {
     const members = await TripMember.find({ trip: tripId })
         .populate("user", "firstName lastName email avatar")
         .sort({ createdAt: 1 });
+    const memberIds = new Set(members.map((membership) => String(membership._id)));
 
     return {
         ...trip.toObject(),
         role: trip.owner.toString() === userId.toString() ? "owner" : member.role,
         members,
+        // Acceptance can finish between the trip read and the membership read.
+        travelers: trip.travelers.filter((traveler) => !memberIds.has(String(traveler._id))),
     };
 };
 
@@ -173,6 +176,35 @@ const leaveTrip = async (tripId, userId) => {
     return member;
 };
 
+const addTraveler = async (tripId, name) => {
+    const trip = await Trip.findByIdAndUpdate(
+        tripId,
+        { $push: { travelers: { name } } },
+        { returnDocument: "after", runValidators: true },
+    );
+    if (!trip) throw ApiError.notFound("Trip not found");
+    return trip.travelers.at(-1);
+};
+
+const updateTraveler = async (tripId, travelerId, name) => {
+    const trip = await Trip.findOneAndUpdate(
+        { _id: tripId, "travelers._id": travelerId },
+        { $set: { "travelers.$.name": name } },
+        { returnDocument: "after", runValidators: true },
+    );
+    if (!trip) throw ApiError.notFound("Traveler not found");
+    return trip.travelers.id(travelerId);
+};
+
+const removeTraveler = async (tripId, travelerId, session) => {
+    const result = await Trip.updateOne(
+        { _id: tripId, "travelers._id": travelerId },
+        { $pull: { travelers: { _id: travelerId } } },
+        { session },
+    );
+    if (!result.matchedCount) throw ApiError.notFound("Traveler not found");
+};
+
 const deleteTrip = async (tripId) => {
     const deletedTrip = await Trip.findByIdAndDelete(tripId);
 
@@ -191,7 +223,7 @@ const deleteTrip = async (tripId) => {
 const hashToken = (token) =>
     crypto.createHash("sha256").update(token).digest("hex");
 
-const createInvitation = async (tripId, email, role, userId) => {
+const createInvitation = async (tripId, email, role, userId, travelerId) => {
     const token = crypto.randomBytes(32).toString("hex");
     const trip = await Trip.findOne({
         _id: tripId,
@@ -202,6 +234,9 @@ const createInvitation = async (tripId, email, role, userId) => {
         if (!trip) {
             throw ApiError.notFound("Trip not found");
         }
+        if (travelerId && !trip.travelers.id(travelerId)) {
+            throw ApiError.notFound("Traveler not found");
+        }
 
         const hashedToken = hashToken(token);
 
@@ -209,11 +244,19 @@ const createInvitation = async (tripId, email, role, userId) => {
             trip: tripId,
             email,
             role,
+            travelerId,
             token: hashedToken,
             expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
         });
 
-        await sendInvitationEmail(email, token, trip.title, role);
+        try {
+            await sendInvitationEmail(email, token, trip.title, role);
+        } catch (error) {
+            if (travelerId) {
+                await tripInvitation.deleteOne({ _id: invitation._id, status: "pending" });
+            }
+            throw error;
+        }
 
         const invitationData = invitation.toObject();
 
@@ -289,11 +332,37 @@ const acceptInvitation = async (token, userId) => {
         throw ApiError.unAuthorized("Unauthorized access");
     }
 
-    const member = await TripMember.create({
+    const membership = {
         trip: invitation.trip,
         user: userId,
         role: invitation.role,
-    });
+    };
+
+    if (invitation.travelerId) {
+        try {
+            return await Trip.db.transaction(async (session) => {
+                const updatedInvitation = await tripInvitation.findOneAndUpdate(
+                    { _id: invitation._id, status: "pending", expiresAt: { $gt: new Date() } },
+                    { status: "accepted" },
+                    { session, returnDocument: "after" },
+                );
+                if (!updatedInvitation) throw ApiError.badRequest("Invitation is no longer pending");
+
+                await removeTraveler(invitation.trip, invitation.travelerId, session);
+                // Keep the roster identity when the name-only entry becomes a member.
+                const [member] = await TripMember.create(
+                    [{ ...membership, _id: invitation.travelerId }],
+                    { session },
+                );
+                return { member, invitation: updatedInvitation };
+            });
+        } catch (error) {
+            if (error.code === 11000) throw ApiError.conflict("This account already has access to the trip");
+            throw error;
+        }
+    }
+
+    const member = await TripMember.create(membership);
 
     const updatedInvitation = await tripInvitation.findByIdAndUpdate(
         invitation._id,
@@ -337,8 +406,8 @@ const declineInvitation = async (token, userId) => {
         throw ApiError.unAuthorized("Unauthorized access");
     }
 
-    const updatedInvitation = await tripInvitation.findByIdAndUpdate(
-        invitation._id,
+    const updatedInvitation = await tripInvitation.findOneAndUpdate(
+        { _id: invitation._id, ...(invitation.travelerId && { status: "pending" }) },
         {
             status: "declined",
         },
@@ -346,6 +415,7 @@ const declineInvitation = async (token, userId) => {
             returnDocument: "after",
         },
     );
+    if (!updatedInvitation) throw ApiError.badRequest("Invitation is no longer pending");
 
     return {
         invitation: updatedInvitation,
@@ -360,6 +430,9 @@ export {
     updateTripMember,
     removeTripMember,
     leaveTrip,
+    addTraveler,
+    updateTraveler,
+    removeTraveler,
     deleteTrip,
     createInvitation,
     getInvitation,

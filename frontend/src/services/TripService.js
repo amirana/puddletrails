@@ -136,7 +136,35 @@ const leaveTrip = async (tripId, accessToken) => {
     return result;
 };
 
-const sendInvitation = async (tripId, email, role, accessToken) => {
+const saveTraveler = async (tripId, name, accessToken, travelerId) => {
+    const travelersUrl = `${import.meta.env.VITE_API_URL}/api/trips/${tripId}/travelers`;
+    const response = await fetch(travelerId ? `${travelersUrl}/${travelerId}` : travelersUrl, {
+        method: travelerId ? "PATCH" : "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ name }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "Unable to save traveler.");
+    return result;
+};
+
+const removeTraveler = async (tripId, travelerId, accessToken) => {
+    const response = await fetch(
+        `${import.meta.env.VITE_API_URL}/api/trips/${tripId}/travelers/${travelerId}`,
+        {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${accessToken}` },
+        },
+    );
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "Unable to remove traveler.");
+    return result;
+};
+
+const sendInvitation = async (tripId, email, role, accessToken, travelerId) => {
     const response = await fetch(
         `${import.meta.env.VITE_API_URL}/api/trips/${tripId}/invitations`,
         {
@@ -146,7 +174,7 @@ const sendInvitation = async (tripId, email, role, accessToken) => {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${accessToken}`,
             },
-            body: JSON.stringify({ email, role }),
+            body: JSON.stringify({ email, role, travelerId }),
         },
     );
 
@@ -228,6 +256,8 @@ export {
     updateTripMember,
     removeTripMember,
     leaveTrip,
+    saveTraveler,
+    removeTraveler,
     sendInvitation,
     getInvitation,
     acceptInvitation,

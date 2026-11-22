@@ -19,6 +19,7 @@ import AuthContext from "../../context/AuthContext.jsx";
 import AppHeader from "../../components/layout/AppHeader.jsx";
 import Footer from "../../components/layout/Footer.jsx";
 import TripSectionHeading from "../../components/trip/TripSectionHeading.jsx";
+import TripTravelers from "../../components/trip/TripTravelers.jsx";
 import { tripField } from "../../components/trip/tripFormStyles.js";
 import posthog, { isPostHogConfigured } from "../../services/posthog.js";
 import {
@@ -117,9 +118,25 @@ const TripDetails = () => {
     });
     const [memberBusyId, setMemberBusyId] = useState("");
     const [memberError, setMemberError] = useState("");
-    const [inviteModalOpen, setInviteModalOpen] = useState(false);
+    const [inviteDialog, setInviteDialog] = useState(null);
     const [activeTab, setActiveTab] = useState("itinerary");
     const [visitedTabs, setVisitedTabs] = useState(["itinerary"]);
+    const travelers = trip?.travelers ?? [];
+    const travelerCount = travelers.length + (trip?.members?.length ?? 0);
+
+    const setTravelers = (update) => setTrip((current) => current?._id === tripId
+        ? { ...current, travelers: update(current.travelers ?? []) }
+        : current);
+
+    const openInvite = (traveler = null) => {
+        reset({ email: "", role: "viewer" });
+        setInviteState({ busy: false, message: "", error: "" });
+        setInviteDialog({ traveler });
+    };
+
+    const closeInvite = () => {
+        if (!inviteState.busy) setInviteDialog(null);
+    };
 
     const selectTab = (tabId) => {
         setActiveTab(tabId);
@@ -176,6 +193,7 @@ const TripDetails = () => {
                 data.email,
                 data.role,
                 accessToken,
+                inviteDialog.traveler?._id,
             );
             if (isPostHogConfigured) {
                 posthog.capture("trip_invitation_sent", {
@@ -328,13 +346,13 @@ const TripDetails = () => {
                             <div className="col-span-2 mt-2 flex items-center gap-2.5 sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:self-start">
                                 <div
                                     className="flex -space-x-2"
-                                    aria-label={`${trip.members?.length || 0} trip travelers`}
+                                    aria-label={`${travelerCount} trip travelers`}
                                 >
-                                    {(trip.members || [])
+                                    {[...(trip.members ?? []), ...travelers]
                                         .slice(0, 4)
                                         .map((member) => {
                                             const name =
-                                                [
+                                                member.name || [
                                                     member.user?.firstName,
                                                     member.user?.lastName,
                                                 ]
@@ -373,18 +391,7 @@ const TripDetails = () => {
                                 {trip.role === "owner" && (
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            reset({
-                                                email: "",
-                                                role: "viewer",
-                                            });
-                                            setInviteState({
-                                                busy: false,
-                                                message: "",
-                                                error: "",
-                                            });
-                                            setInviteModalOpen(true);
-                                        }}
+                                        onClick={() => openInvite()}
                                         aria-label="Invite travelers"
                                         title="Invite travelers"
                                         className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE2D9] bg-white text-[#9B4A3E] transition hover:border-[#F1D7C0] hover:bg-[#FFF4E3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9573F]"
@@ -396,8 +403,8 @@ const TripDetails = () => {
                                     </button>
                                 )}
                                 <span className="text-sm font-medium text-[#786A62]">
-                                    {trip.members?.length || 0}{" "}
-                                    {trip.members?.length === 1
+                                    {travelerCount}{" "}
+                                    {travelerCount === 1
                                         ? "traveler"
                                         : "travelers"}
                                 </span>
@@ -640,12 +647,11 @@ const TripDetails = () => {
                                                 <TripSectionHeading
                                                     label="Trip group"
                                                     title="Travelers"
-                                                    description="People who can access this trip and their roles."
+                                                    description="See who’s going and who has access to the trip plan."
                                                 >
                                                     <span className="inline-flex items-center gap-2 rounded-full bg-[#FFF4E3] px-3 py-1.5 text-sm font-semibold text-[#51443E]">
                                                         <Users className="h-4 w-4" />{" "}
-                                                        {trip.members?.length ||
-                                                            0}
+                                                        {travelerCount}
                                                     </span>
                                                 </TripSectionHeading>
                                                 {memberError && (
@@ -656,7 +662,14 @@ const TripDetails = () => {
                                                         {memberError}
                                                     </p>
                                                 )}
-                                                <div className="divide-y divide-[#EEE7DF]">
+                                                <TripTravelers
+                                                    tripId={tripId}
+                                                    accessToken={accessToken}
+                                                    travelers={travelers}
+                                                    setTravelers={setTravelers}
+                                                    canManage={trip.role === "owner"}
+                                                    onInvite={openInvite}
+                                                >
                                                     {(trip.members || []).map(
                                                         (member) => {
                                                             const memberUser =
@@ -792,7 +805,7 @@ const TripDetails = () => {
                                                             );
                                                         },
                                                     )}
-                                                </div>
+                                                </TripTravelers>
                                             </section>
                                         )}
                                     </div>
@@ -802,15 +815,15 @@ const TripDetails = () => {
                     </div>
                 ) : null}
             </main>
-            {inviteModalOpen && (
+            {inviteDialog && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-[#29201D]/35 p-4 backdrop-blur-[2px]"
                     onMouseDown={(event) => {
                         if (event.target === event.currentTarget)
-                            setInviteModalOpen(false);
+                            closeInvite();
                     }}
                     onKeyDown={(event) => {
-                        if (event.key === "Escape") setInviteModalOpen(false);
+                        if (event.key === "Escape") closeInvite();
                     }}
                 >
                     <section
@@ -821,13 +834,14 @@ const TripDetails = () => {
                     >
                         <TripSectionHeading
                             label="Bring your crew"
-                            title="Invite a traveler"
+                            title={inviteDialog.traveler ? `Invite ${inviteDialog.traveler.name}` : "Invite a traveler"}
                             dialogTitleId="invite-dialog-title"
                             description="They’ll receive an email invitation to join this trip."
                         >
                             <button
                                 type="button"
-                                onClick={() => setInviteModalOpen(false)}
+                                onClick={closeInvite}
+                                disabled={inviteState.busy}
                                 aria-label="Close invite dialog"
                                 className="rounded-full p-2 text-[#786A62] transition hover:bg-[#F7F0E8] hover:text-[#29201D]"
                             >
@@ -890,14 +904,15 @@ const TripDetails = () => {
                             <div className="flex justify-end gap-2 pt-1">
                                 <button
                                     type="button"
-                                    onClick={() => setInviteModalOpen(false)}
+                                    onClick={closeInvite}
+                                    disabled={inviteState.busy}
                                     className="rounded-full px-4 py-2.5 text-sm font-semibold text-[#65554D] transition hover:bg-[#F7F0E8]"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={inviteState.busy}
+                                    disabled={inviteState.busy || Boolean(inviteDialog.traveler && inviteState.message)}
                                     className="rounded-full bg-[#E9573F] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#CF4639] disabled:cursor-wait disabled:opacity-60"
                                 >
                                     {inviteState.busy

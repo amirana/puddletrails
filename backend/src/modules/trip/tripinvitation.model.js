@@ -18,6 +18,7 @@ const tripInvitationSchema = new mongoose.Schema({
         enum: ["editor", "viewer"],
         require: true,
     },
+    travelerId: mongoose.Schema.Types.ObjectId,
     token: {
         type: String,
         select: false,
