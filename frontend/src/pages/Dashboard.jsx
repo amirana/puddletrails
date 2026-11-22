@@ -114,20 +114,20 @@ const Dashboard = () => {
     return (
         <div className="flex min-h-screen flex-col bg-[#FFFCF7] text-[#29201D]">
             <AppHeader />
-            <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-8 sm:py-6">
+            <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 font-copy sm:px-8 sm:py-6">
                 <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
                     <div>
-                        <p className="mb-2 inline-flex items-center gap-2 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">
+                        <p className="mb-2 inline-flex items-center gap-2 font-label text-xs font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">
                             <Compass
                                 className="h-4 w-4 text-[#E9573F]"
                                 aria-hidden="true"
                             />{" "}
                             Your travel desk
                         </p>
-                        <h1 className="mb-0 mt-0 text-3xl font-black sm:text-4xl">
+                        <h1 className="m-0 text-3xl leading-tight font-extrabold sm:text-4xl">
                             Your trips, all in one place.
                         </h1>
-                        <p className="mt-2 text-sm text-[#786A62] sm:text-base">
+                        <p className="mt-2 text-sm leading-6 text-[#786A62] sm:text-base">
                             A little space for big plans with your crew.
                         </p>
                     </div>
@@ -149,7 +149,7 @@ const Dashboard = () => {
                             >
                                 <Plane className="h-7 w-7" />
                             </span>
-                            <p className="font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">
+                            <p className="font-label text-xs font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">
                                 On the horizon
                             </p>
                             <p className="mb-0 mt-3 text-4xl font-black leading-none text-[#D95140]">
@@ -160,13 +160,13 @@ const Dashboard = () => {
                                     ? "trip planned"
                                     : "trips planned"}
                             </p>
-                            <p className="mt-4 border-t border-[#E9D9CA] pt-3 text-[11px] text-[#786A62]">
+                            <p className="mt-4 border-t border-[#E9D9CA] pt-3 text-xs leading-5 text-[#786A62]">
                                 Every good trip starts with an idea.
                             </p>
                         </section>
 
                         <section className="rounded-[1.75rem] border border-[#EEE7DF] bg-white p-3.5 sm:p-4">
-                            <p className="mb-3 px-2 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#786A62]">
+                            <p className="mb-3 px-2 font-label text-xs font-bold uppercase tracking-[0.12em] text-[#786A62]">
                                 Trip views
                             </p>
                             <div
@@ -273,11 +273,11 @@ const Dashboard = () => {
                                     <Plane className="h-16 w-16 -rotate-12" />
                                 </span>
                                 <div className="relative max-w-2xl">
-                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-[0.1em] text-[#9B4A3E]">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 font-label text-xs font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">
                                         <Compass className="h-3.5 w-3.5" /> Your
                                         next adventure
                                     </span>
-                                    <h2 className="mb-0 mt-3 text-xl font-black sm:text-2xl">
+                                    <h2 className="mb-0 mt-3 text-xl leading-tight font-extrabold sm:text-2xl">
                                         {nextTrip.title ||
                                             "A trip with your crew"}
                                     </h2>
@@ -305,10 +305,10 @@ const Dashboard = () => {
 
                         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                             <div>
-                                <p className="mb-1 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#C94F46]">
+                                <p className="mb-1 font-label text-xs font-bold uppercase tracking-[0.12em] text-[#C94F46]">
                                     Your crew’s adventures
                                 </p>
-                                <h2 className="mb-0 text-xl font-extrabold">
+                                <h2 className="m-0 text-xl leading-tight font-extrabold">
                                     {
                                         filters.find(
                                             (filter) =>
@@ -349,7 +349,7 @@ const Dashboard = () => {
                                 <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[1.25rem] bg-[#FFD34E] text-[#29201D]">
                                     <Compass className="h-7 w-7" />
                                 </span>
-                                <h3 className="mb-0 mt-4 text-xl font-extrabold">
+                                <h3 className="mt-4 text-base font-bold">
                                     {activeFilter === "past"
                                         ? "No past trips yet"
                                         : trips.length
@@ -393,7 +393,7 @@ const Dashboard = () => {
                                                     {trip.role || "member"}
                                                 </span>
                                             </div>
-                                            <h3 className="mb-0 mt-4 text-base font-extrabold leading-snug">
+                                            <h3 className="mt-4 text-base leading-snug font-bold">
                                                 {trip.title || "Untitled trip"}
                                             </h3>
                                             <p className="mt-2 inline-flex items-center gap-2 text-sm text-[#786A62]">

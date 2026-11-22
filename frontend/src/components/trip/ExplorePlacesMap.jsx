@@ -34,15 +34,15 @@ const ExplorePlacesMap = ({ destination, enabled = true }) => {
     };
 
     return (
-        <section aria-labelledby="explore-places-title" className="mt-6 border-y border-[#EEE7DF] py-5 sm:py-6">
+        <section aria-labelledby="explore-places-title" className="border-y border-[#EEE7DF] py-4 sm:py-5">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
                     <span aria-hidden="true" className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FFF0DF] text-[#C94F46]">
                         <MapPin className="h-5 w-5" />
                     </span>
                     <div>
-                        <h3 id="explore-places-title" className="mb-0 text-lg font-extrabold text-[#29201D]">Explore places</h3>
-                        <p className="mt-1 max-w-2xl text-sm leading-5 text-[#786A62]">
+                        <h3 id="explore-places-title" className="text-base font-bold text-[#29201D]">Explore places</h3>
+                        <p className="mt-1 max-w-2xl text-sm leading-6 text-[#786A62]">
                             Browse places on the map, then add your pick to an itinerary activity.
                         </p>
                     </div>

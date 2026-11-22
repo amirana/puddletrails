@@ -1,5 +1,8 @@
+import TripSectionHeading from "./TripSectionHeading.jsx";
 import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import { buttonStyles } from "../ui/buttonStyles.js";
+import { tripField, tripFormCancel } from "./tripFormStyles.js";
 import { CircleDollarSign, Pencil, Plus, Trash2, Wallet, X } from "lucide-react";
 import ExpenseForm from "./ExpenseForm.jsx";
 import posthog, { isPostHogConfigured } from "../../services/posthog.js";
@@ -74,7 +77,7 @@ const BudgetSettingsForm = ({ budget, onSave, onCancel, error, busy }) => {
     });
 
     return (
-        <form onSubmit={handleSubmit(submitBudget)} className="mt-4 max-w-4xl rounded-2xl bg-[#FFF4E3]/65 p-4 sm:p-5" noValidate>
+        <form onSubmit={handleSubmit(submitBudget)} className="max-w-4xl rounded-2xl bg-[#FFF4E3]/65 p-4 sm:p-5" noValidate>
             <div className="mb-4">
                 <p className="text-sm font-semibold text-[#29201D]">Set your trip budget</p>
                 <p className="mt-1 text-xs text-[#786A62]">Choose a shared spending limit and the currency you’ll track.</p>
@@ -97,7 +100,7 @@ const BudgetSettingsForm = ({ budget, onSave, onCancel, error, busy }) => {
                                 return Number.isInteger(value * (10 ** scale)) || `Use no more than ${scale} decimal places.`;
                             },
                         })}
-                        className="mt-1.5 block w-full rounded-lg border border-[#EAE2D9] bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#E9573F] focus:ring-2 focus:ring-[#FFE4D8]"
+                        className={tripField}
                     />
                     {errors.totalBudget && <span className="mt-1 block text-xs font-normal text-red-600">{errors.totalBudget.message}</span>}
                 </label>
@@ -107,7 +110,7 @@ const BudgetSettingsForm = ({ budget, onSave, onCancel, error, busy }) => {
                         disabled={currencyLocked}
                         aria-invalid={Boolean(errors.currency)}
                         {...register("currency", { required: "Choose a currency." })}
-                        className="mt-1.5 block w-full rounded-lg border border-[#EAE2D9] bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#E9573F] focus:ring-2 focus:ring-[#FFE4D8] disabled:bg-[#F7F0E8] disabled:text-[#786A62]"
+                        className={`${tripField} disabled:bg-[#F7F0E8] disabled:text-[#786A62]`}
                     >
                         <option value="">Choose a currency</option>
                         {CURRENCIES.map(([code, name]) => <option key={code} value={code}>{code} · {name}</option>)}
@@ -122,8 +125,8 @@ const BudgetSettingsForm = ({ budget, onSave, onCancel, error, busy }) => {
             </p>
             {error && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
             <div className="mt-5 flex justify-end gap-2">
-                {onCancel && <button type="button" onClick={onCancel} disabled={busy || isSubmitting} className="rounded-lg px-3 py-2 text-sm font-semibold text-[#65554D] hover:bg-[#F1EAE2] disabled:opacity-50">Cancel</button>}
-                <button type="submit" disabled={busy || isSubmitting} className="rounded-lg bg-[#E9573F] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#CF4639] disabled:cursor-wait disabled:opacity-60">{isSubmitting ? "Saving…" : currencyLocked ? "Save budget" : "Save budget & currency"}</button>
+                {onCancel && <button type="button" onClick={onCancel} disabled={busy || isSubmitting} className={tripFormCancel}>Cancel</button>}
+                <button type="submit" disabled={busy || isSubmitting} className={buttonStyles()}>{isSubmitting ? "Saving…" : currencyLocked ? "Save budget" : "Save budget & currency"}</button>
             </div>
         </form>
     );
@@ -242,47 +245,46 @@ const TripBudget = ({ tripId, accessToken, canEdit }) => {
 
     return (
         <section className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <p className="font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">Trip money</p>
-                    <h2 className="mb-0 mt-1 !text-xl font-extrabold text-[#29201D]">Budget</h2>
-                    <p className="mt-1 text-xs text-[#786A62]">Keep shared trip costs visible as they add up.</p>
-                </div>
+            <TripSectionHeading
+                label="Trip money"
+                title="Budget"
+                description="Keep shared trip costs visible as they add up."
+            >
                 {budget?.currency && canEdit && !editingBudget && (
-                    <button type="button" onClick={() => { setFormError(""); setEditingBudget(true); }} className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE2D9] px-3 py-2 text-xs font-semibold text-[#51443E] hover:bg-[#FFFCF7]">
+                    <button type="button" onClick={() => { setFormError(""); setEditingBudget(true); }} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#EAE2D9] bg-white px-4 text-sm font-semibold text-[#51443E] transition hover:bg-[#FFF4E3]">
                         <Pencil className="h-3.5 w-3.5" /> Edit budget
                     </button>
                 )}
-            </div>
+            </TripSectionHeading>
 
             {loading ? (
-                <div className="mt-5 grid gap-3 sm:grid-cols-3" aria-label="Loading trip budget">
+                <div className="grid gap-3 sm:grid-cols-3" aria-label="Loading trip budget">
                     <div className="h-24 animate-pulse rounded-2xl bg-[#F7F0E8]" />
                     <div className="h-24 animate-pulse rounded-2xl bg-[#F7F0E8]" />
                     <div className="h-24 animate-pulse rounded-2xl bg-[#F7F0E8]" />
                 </div>
             ) : loadError ? (
-                <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700" role="alert">
+                <div className="rounded-xl bg-red-50 p-4 text-sm text-red-700" role="alert">
                     <p>{loadError}</p>
                     <button type="button" onClick={retryLoading} className="mt-2 font-semibold underline">Try again</button>
                 </div>
             ) : budget && !budget.currency ? (
                 <>
-                    <p className="mt-4 text-sm text-[#65554D]">Set the budget amount and choose the currency your group will use for every expense.</p>
+                    <p className="text-sm leading-6 text-[#65554D]">Set the budget amount and choose the currency your group will use for every expense.</p>
                     {canEdit ? (
                         <BudgetSettingsForm budget={budget} onSave={handleBudgetSave} error={formError} busy={busy} />
                     ) : (
-                        <p className="mt-4 rounded-xl bg-[#FFFCF7] px-4 py-3 text-sm text-[#65554D]">The trip owner or an editor needs to choose a budget currency before expenses can be added.</p>
+                        <p className="rounded-xl bg-[#FFFCF7] px-4 py-3 text-sm text-[#65554D]">The trip owner or an editor needs to choose a budget currency before expenses can be added.</p>
                     )}
                 </>
             ) : budget && (
                 <>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                    <div className="grid gap-3 sm:grid-cols-3">
                         <SummaryCard label="Total budget" amount={budget.totalBudget} currency={budget.currency} icon={<Wallet className="h-4 w-4" />} accent="yellow" />
                         <SummaryCard label="Total spent" amount={budget.totalSpent} currency={budget.currency} icon={<CircleDollarSign className="h-4 w-4" />} accent="coral" />
                         <SummaryCard label="Remaining" amount={budget.remaining} currency={budget.currency} icon={<CircleDollarSign className="h-4 w-4" />} accent="green" negative={budget.remaining < 0} />
                     </div>
-                    <p className="mt-3 text-xs leading-5 text-[#786A62]">Currency is locked to {budget.currency} for this trip. Conversion isn’t available yet.</p>
+                    <p className="text-xs leading-5 text-[#786A62]">Currency is locked to {budget.currency} for this trip. Conversion isn’t available yet.</p>
 
                     {editingBudget && (
                         <BudgetSettingsForm
@@ -294,14 +296,14 @@ const TripBudget = ({ tripId, accessToken, canEdit }) => {
                         />
                     )}
 
-                    <div className="mt-5 border-t border-[#F1EAE2] pt-4">
+                    <div className="border-t border-[#F1EAE2] pt-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h3 className="text-base font-semibold text-[#29201D]">Expenses</h3>
+                                <h3 className="text-base font-bold text-[#29201D]">Expenses</h3>
                                 <p className="mt-1 text-xs text-[#786A62]">Every expense is recorded in {budget.currency}.</p>
                             </div>
                             {canEdit && !expenseEditor && (
-                                <button type="button" onClick={() => { setExpenseError(""); setDeleteConfirmationId(""); setExpenseEditor({ mode: "create" }); }} className="inline-flex items-center gap-1.5 rounded-lg bg-[#E9573F] px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-[#CF4639]">
+                                <button type="button" onClick={() => { setExpenseError(""); setDeleteConfirmationId(""); setExpenseEditor({ mode: "create" }); }} className={buttonStyles()}>
                                     <Plus className="h-4 w-4" /> Add expense
                                 </button>
                             )}
@@ -310,7 +312,7 @@ const TripBudget = ({ tripId, accessToken, canEdit }) => {
                         {expenseError && <p className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{expenseError}</p>}
                         {budget.expenses.length === 0 ? (
                             <div className="mt-4 rounded-2xl bg-[#FFF8F0] px-4 py-6 text-center">
-                                <p className="text-sm font-medium text-[#51443E]">No expenses yet</p>
+                                <p className="text-sm font-semibold text-[#29201D]">No expenses yet</p>
                                 <p className="mt-1 text-xs text-[#786A62]">Add the first shared cost to start tracking your trip spend.</p>
                             </div>
                         ) : (
@@ -350,8 +352,15 @@ const TripBudget = ({ tripId, accessToken, canEdit }) => {
             )}
             {expenseEditor && budget?.currency && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#29201D]/45 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && !busyExpenseId) setExpenseEditor(null); }}>
-                    <section role="dialog" aria-modal="true" aria-labelledby="expense-dialog-title" className="my-auto w-full max-w-xl rounded-3xl bg-[#FFFCF7] p-5 shadow-[0_24px_80px_rgba(41,32,29,0.24)] sm:p-6">
-                        <div className="mb-4 flex items-start justify-between gap-4"><div><p className="font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">Trip money</p><h2 id="expense-dialog-title" className="mb-0 mt-1 text-xl font-extrabold text-[#29201D]">{expenseEditor.expense ? "Edit expense" : "Add an expense"}</h2><p className="mt-1 text-xs text-[#786A62]">Recorded in {budget.currency}.</p></div><button type="button" onClick={() => setExpenseEditor(null)} disabled={Boolean(busyExpenseId)} aria-label="Close expense form" className="rounded-full p-2 text-[#786A62] hover:bg-[#F5EFE8] disabled:opacity-50"><X className="h-5 w-5" /></button></div>
+                    <section role="dialog" aria-modal="true" aria-labelledby="expense-dialog-title" className="my-auto w-full max-w-xl space-y-4 rounded-3xl bg-[#FFFCF7] p-5 shadow-[0_24px_80px_rgba(41,32,29,0.24)] sm:p-6">
+                        <TripSectionHeading
+                            label="Trip money"
+                            title={expenseEditor.expense ? "Edit expense" : "Add an expense"}
+                            dialogTitleId="expense-dialog-title"
+                            description={`Recorded in ${budget.currency}.`}
+                        >
+                            <button type="button" onClick={() => setExpenseEditor(null)} disabled={Boolean(busyExpenseId)} aria-label="Close expense form" className="rounded-full p-2 text-[#786A62] hover:bg-[#F5EFE8] disabled:opacity-50"><X className="h-5 w-5" /></button>
+                        </TripSectionHeading>
                         <ExpenseForm expense={expenseEditor.expense} currency={budget.currency} onSave={handleExpenseSave} onCancel={() => setExpenseEditor(null)} busy={Boolean(busyExpenseId)} />
                     </section>
                 </div>

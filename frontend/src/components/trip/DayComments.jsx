@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { MessageCircle, Pencil, Reply, Trash2 } from "lucide-react";
+import { buttonStyles } from "../ui/buttonStyles.js";
+import { tripField, tripFormCancel } from "./tripFormStyles.js";
 import { createDayComment, deleteDayComment, updateDayComment } from "../../services/DayCommentService.js";
 import posthog, { isPostHogConfigured } from "../../services/posthog.js";
 
@@ -49,12 +51,12 @@ const Composer = ({ initialText = "", placeholder, submitLabel, busy, onCancel, 
                     maxLength: { value: 1000, message: "Use 1,000 characters or fewer." },
                     validate: (value) => value.trim().length > 0 || "Write a comment first.",
                 })}
-                className="block w-full resize-y rounded-xl border border-[#EAE2D9] bg-white px-3 py-2.5 text-sm text-[#29201D] placeholder:text-[#9A8B80] outline-none transition focus:border-[#E9573F] focus:ring-2 focus:ring-[#E9573F]/15"
+                className={`${tripField} resize-y`}
             />
             {errors.text && <p className="mt-1 text-xs text-red-600">{errors.text.message}</p>}
             <div className="mt-2 flex justify-end gap-2">
-                {onCancel && <button type="button" onClick={onCancel} disabled={busy || isSubmitting} className="rounded-full px-3.5 py-2 text-xs font-semibold text-[#65554D] transition hover:bg-[#F4EEE7]">Cancel</button>}
-                <button type="submit" disabled={busy || isSubmitting} className="rounded-full bg-[#E9573F] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#D94B35] disabled:opacity-50">{isSubmitting ? "Saving…" : submitLabel}</button>
+                <button type="button" onClick={onCancel} disabled={busy || isSubmitting} className={tripFormCancel}>Cancel</button>
+                <button type="submit" disabled={busy || isSubmitting} className={buttonStyles()}>{isSubmitting ? "Saving…" : submitLabel}</button>
             </div>
         </form>
     );
@@ -125,7 +127,7 @@ const DayComments = ({ tripId, day, accessToken, user, role, setDays }) => {
                 <div className="flex items-center gap-2 text-sm font-semibold text-[#29201D]">
                     <MessageCircle className="h-4 w-4 text-[#E9573F]" />
                     <span>Conversation</span>
-                    <span className="rounded-full bg-[#FFF0DF] px-2 py-0.5 text-[11px] font-semibold text-[#9B4A3E]">{comments.length}</span>
+                    <span className="rounded-full bg-[#FFF0DF] px-2 py-0.5 text-xs font-semibold text-[#9B4A3E]">{comments.length}</span>
                 </div>
                 {!composer && <button type="button" onClick={() => setComposer({ mode: "new" })} className="text-xs font-bold text-[#C94F46] transition hover:text-[#9B4A3E]">Add comment</button>}
             </div>
@@ -159,8 +161,8 @@ const CommentBody = ({ comment, isAuthor, canDelete, busy, composer, setComposer
             <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="text-sm font-semibold text-[#29201D]">{authorName(comment)}</span>
-                    <time className="text-[11px] text-[#8C7C72]" dateTime={comment.createdAt} title={exactCommentDate(comment.createdAt)}>{commentDate(comment.createdAt)}</time>
-                    {comment.editedAt && <span className="text-[10px] text-[#9A8B80]">(edited)</span>}
+                    <time className="text-xs text-[#786A62]" dateTime={comment.createdAt} title={exactCommentDate(comment.createdAt)}>{commentDate(comment.createdAt)}</time>
+                    {comment.editedAt && <span className="text-xs text-[#786A62]">(edited)</span>}
                 </div>
         {composer?.mode === "edit" && composer.comment._id === comment._id ? (
             <Composer key={comment._id} initialText={comment.text} placeholder="Edit your comment" submitLabel="Save" busy={busy} onCancel={() => setComposer(null)} onSubmit={(text) => submit(text, null, comment._id)} />

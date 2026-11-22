@@ -18,6 +18,8 @@ import { useForm } from "react-hook-form";
 import AuthContext from "../../context/AuthContext.jsx";
 import AppHeader from "../../components/layout/AppHeader.jsx";
 import Footer from "../../components/layout/Footer.jsx";
+import TripSectionHeading from "../../components/trip/TripSectionHeading.jsx";
+import { tripField } from "../../components/trip/tripFormStyles.js";
 import posthog, { isPostHogConfigured } from "../../services/posthog.js";
 import {
     getTrip as getTripService,
@@ -44,43 +46,31 @@ const tripTabs = [
     {
         id: "itinerary",
         label: "Itinerary",
-        title: "Your trip, day by day",
-        note: "Shape the days around your crew.",
         icon: CalendarDays,
     },
     {
         id: "details",
         label: "Trip details",
-        title: "The trip basics",
-        note: "Keep the destination, dates, and notes up to date.",
         icon: Pencil,
     },
     {
         id: "budget",
         label: "Budget",
-        title: "Keep an eye on the spend",
-        note: "Track the shared costs as you go.",
         icon: ReceiptText,
     },
     {
         id: "checklists",
         label: "Checklists",
-        title: "The little things to remember",
-        note: "Build a list so the important bits make the trip.",
         icon: ClipboardList,
     },
     {
         id: "reservations",
         label: "Bookings",
-        title: "Your reservations",
-        note: "Keep the booking details close at hand.",
         icon: MapPin,
     },
     {
         id: "people",
         label: "People",
-        title: "Your travel crew",
-        note: "Manage who’s coming and what they can do.",
         icon: Users,
     },
 ];
@@ -280,7 +270,7 @@ const TripDetails = () => {
     return (
         <div className="flex min-h-screen flex-col bg-[#FFFCF7] text-[#29201D]">
             <AppHeader compact />
-            <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-3 sm:px-7 sm:py-4">
+            <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 font-copy sm:px-8 sm:py-5">
                 {loading ? (
                     <div
                         className="h-[70vh] animate-pulse rounded-3xl border border-[#EAE2D9] bg-white"
@@ -294,7 +284,7 @@ const TripDetails = () => {
                         {pageError}
                     </div>
                 ) : trip ? (
-                    <div className="space-y-3">
+                    <div className="space-y-4">
                         <div className="flex min-h-9 flex-wrap items-center gap-3">
                             <Link
                                 to="/dashboard"
@@ -319,7 +309,7 @@ const TripDetails = () => {
                                 <Plane className="h-4 w-4 -rotate-12" />
                             </span>
                             <div className="min-w-0">
-                                <h1 className="mb-0 mt-0 truncate text-lg font-bold leading-6 text-[#29201D] sm:text-xl">
+                                <h1 className="m-0 truncate text-xl leading-tight font-extrabold sm:text-2xl">
                                     {trip.title || "Your trip"}
                                 </h1>
                                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium leading-5 text-[#65554D]">
@@ -426,14 +416,14 @@ const TripDetails = () => {
                             </div>
                         </section>
 
-                        <div className="grid min-w-0 gap-3 lg:grid-cols-[190px_minmax(0,1fr)] lg:items-start lg:gap-6">
+                        <div className="grid min-w-0 gap-4 lg:grid-cols-[190px_minmax(0,1fr)] lg:items-start lg:gap-6">
                             <nav
                                 role="tablist"
                                 aria-label="Trip sections"
                                 aria-orientation="horizontal"
                                 className="flex gap-1.5 overflow-x-auto rounded-2xl bg-[#F7F1E9] p-1 lg:sticky lg:top-4 lg:grid lg:gap-1 lg:rounded-3xl lg:border lg:border-[#EEE7DF] lg:bg-white lg:p-3"
                             >
-                                <p className="hidden px-2 pb-1 pt-1 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#9B4A3E] lg:block">
+                                <p className="hidden px-2 pb-1 pt-1 font-label text-xs font-bold uppercase tracking-[0.12em] text-[#9B4A3E] lg:block">
                                     Trip workspace
                                 </p>
                                 {tripTabs.map(({ id, label, icon: Icon }) => (
@@ -477,7 +467,7 @@ const TripDetails = () => {
                                                     ?.focus();
                                             }
                                         }}
-                                        className={`inline-flex min-h-9 w-max shrink-0 items-center gap-2 rounded-xl px-3 text-xs font-medium transition lg:w-full lg:justify-start ${activeTab === id ? "bg-white text-[#9B4A3E] shadow-sm lg:bg-[#FFF0DF] lg:shadow-none" : "text-[#786A62] hover:bg-white/70 hover:text-[#29201D] lg:hover:bg-[#FFF8F0]"}`}
+                                        className={`inline-flex min-h-10 w-max shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition lg:w-full lg:justify-start ${activeTab === id ? "bg-white text-[#9B4A3E] shadow-sm lg:bg-[#FFF0DF] lg:shadow-none" : "text-[#786A62] hover:bg-white/70 hover:text-[#29201D] lg:hover:bg-[#FFF8F0]"}`}
                                     >
                                         <Icon
                                             className={`h-4 w-4 ${activeTab === id ? "text-[#E9573F]" : tripTabIconTones[id]}`}
@@ -646,36 +636,27 @@ const TripDetails = () => {
                                         hidden={activeTab !== "people"}
                                     >
                                         {visitedTabs.includes("people") && (
-                                            <section className="space-y-3">
-                                                <div className="flex flex-wrap items-center justify-between gap-3">
-                                                    <div>
-                                                        <p className="font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">
-                                                            Trip group
-                                                        </p>
-                                                        <h3 className="mb-0 mt-1 text-xl font-extrabold text-[#29201D]">
-                                                            Travelers
-                                                        </h3>
-                                                        <p className="mt-1 text-xs text-[#786A62]">
-                                                            People who can
-                                                            access this trip and
-                                                            their roles.
-                                                        </p>
-                                                    </div>
+                                            <section className="space-y-4">
+                                                <TripSectionHeading
+                                                    label="Trip group"
+                                                    title="Travelers"
+                                                    description="People who can access this trip and their roles."
+                                                >
                                                     <span className="inline-flex items-center gap-2 rounded-full bg-[#FFF4E3] px-3 py-1.5 text-sm font-semibold text-[#51443E]">
                                                         <Users className="h-4 w-4" />{" "}
                                                         {trip.members?.length ||
                                                             0}
                                                     </span>
-                                                </div>
+                                                </TripSectionHeading>
                                                 {memberError && (
                                                     <p
-                                                        className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
+                                                        className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
                                                         role="alert"
                                                     >
                                                         {memberError}
                                                     </p>
                                                 )}
-                                                <div className="mt-3 divide-y divide-[#EEE7DF]">
+                                                <div className="divide-y divide-[#EEE7DF]">
                                                     {(trip.members || []).map(
                                                         (member) => {
                                                             const memberUser =
@@ -836,24 +817,14 @@ const TripDetails = () => {
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="invite-dialog-title"
-                        className="w-full max-w-md rounded-3xl border border-[#EAE2D9] bg-[#FFFCF7] p-6 shadow-[0_24px_80px_rgba(41,32,29,0.2)] sm:p-7"
+                        className="w-full max-w-md space-y-4 rounded-3xl border border-[#EAE2D9] bg-[#FFFCF7] p-5 font-copy shadow-[0_24px_80px_rgba(41,32,29,0.2)] sm:p-6"
                     >
-                        <div className="flex items-start justify-between gap-4">
-                            <div>
-                                <p className="font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">
-                                    Bring your crew
-                                </p>
-                                <h2
-                                    id="invite-dialog-title"
-                                    className="mb-0 mt-2 text-2xl font-extrabold text-[#29201D]"
-                                >
-                                    Invite a traveler
-                                </h2>
-                                <p className="mt-1 text-sm text-[#786A62]">
-                                    They’ll receive an email invitation to join
-                                    this trip.
-                                </p>
-                            </div>
+                        <TripSectionHeading
+                            label="Bring your crew"
+                            title="Invite a traveler"
+                            dialogTitleId="invite-dialog-title"
+                            description="They’ll receive an email invitation to join this trip."
+                        >
                             <button
                                 type="button"
                                 onClick={() => setInviteModalOpen(false)}
@@ -862,10 +833,10 @@ const TripDetails = () => {
                             >
                                 <X className="h-5 w-5" />
                             </button>
-                        </div>
+                        </TripSectionHeading>
                         {inviteState.message && (
                             <p
-                                className="mt-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+                                className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
                                 role="status"
                             >
                                 {inviteState.message}
@@ -873,14 +844,14 @@ const TripDetails = () => {
                         )}
                         {inviteState.error && (
                             <p
-                                className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
+                                className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
                                 role="alert"
                             >
                                 {inviteState.error}
                             </p>
                         )}
                         <form
-                            className="mt-5 space-y-4"
+                            className="space-y-4"
                             onSubmit={handleSubmit(handleSendInvitation)}
                         >
                             <label className="block text-sm font-semibold text-[#51443E]">
@@ -896,7 +867,7 @@ const TripDetails = () => {
                                             message: "Enter a valid email",
                                         },
                                     })}
-                                    className="mt-1.5 block w-full rounded-xl border border-[#EAE2D9] bg-white px-3.5 py-3 text-sm font-normal outline-none focus:border-[#E9573F] focus:ring-2 focus:ring-[#FFE4D8]"
+                                    className={tripField}
                                 />
                                 {errors.email && (
                                     <span className="mt-1 block text-xs font-normal text-red-600">
@@ -910,7 +881,7 @@ const TripDetails = () => {
                                     {...register("role", {
                                         required: "Role is required",
                                     })}
-                                    className="mt-1.5 block w-full rounded-xl border border-[#EAE2D9] bg-white px-3.5 py-3 text-sm font-normal outline-none focus:border-[#E9573F] focus:ring-2 focus:ring-[#FFE4D8]"
+                                    className={tripField}
                                 >
                                     <option value="viewer">Viewer</option>
                                     <option value="editor">Editor</option>

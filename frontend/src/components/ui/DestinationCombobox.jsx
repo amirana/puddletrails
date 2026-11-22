@@ -8,7 +8,7 @@ const getAllCities = () => {
 };
 const allCountries = Country.getAllCountries();
 
-const DestinationCombobox = ({ value, onChange, error }) => {
+const DestinationCombobox = ({ id, value, onChange, error, inputClassName }) => {
     const [query, setQuery] = useState(value || "");
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
@@ -92,6 +92,7 @@ const DestinationCombobox = ({ value, onChange, error }) => {
     return (
         <div ref={containerRef} className="relative">
             <input
+                id={id}
                 type="text"
                 role="combobox"
                 aria-expanded={isOpen}
@@ -112,7 +113,7 @@ const DestinationCombobox = ({ value, onChange, error }) => {
                 onKeyDown={handleKeyDown}
                 autoComplete="off"
                 placeholder="e.g. Goa, India"
-                className={`w-full rounded-xl border px-3.5 py-3 text-sm font-normal text-[#29201D] outline-none transition-colors placeholder:text-[#A99A90] focus:border-[#E9573F] focus:ring-2 focus:ring-[#E9573F]/15 ${
+                className={inputClassName ?? `w-full rounded-xl border px-3.5 py-3 text-sm font-normal text-[#29201D] outline-none transition-colors placeholder:text-[#A99A90] focus:border-[#E9573F] focus:ring-2 focus:ring-[#E9573F]/15 ${
                     error ? "border-red-400" : "border-[#EAE2D9]"
                 }`}
             />
