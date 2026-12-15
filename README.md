@@ -4,7 +4,7 @@ PuddleTrails is a collaborative trip planner that helps you organise a trip with
 
 Instead of keeping your itinerary in one app, reservations in another, and all the important details buried in group chats, you can plan and manage your trip together.
 
-**Live app:** https://puddletrails.amirana.me
+**Live app:** https://puddletrails.amirana.app
 
 ## Features
 
@@ -118,7 +118,7 @@ The frontend and backend are deployed separately:
 - Backend: Render
 - Database: MongoDB
 
-The live application is available at [puddletrails.amirana.me](https://puddletrails.amirana.me).
+The live application is available at [puddletrails.amirana.app](https://puddletrails.amirana.app).
 
 ## What's next?
 

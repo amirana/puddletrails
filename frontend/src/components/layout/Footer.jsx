@@ -58,7 +58,7 @@ const Footer = () => {
                 <p className="text-center text-[10px] font-medium text-[#A49388] sm:col-span-3">
                     Designed and developed by{" "}
                     <a
-                        href="https://www.amirana.me/"
+                        href="https://www.amirana.app/"
                         target="_blank"
                         rel="noreferrer"
                         className="text-[#786A62] underline-offset-4 transition-colors hover:text-[#C94F46] hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C94F46]"

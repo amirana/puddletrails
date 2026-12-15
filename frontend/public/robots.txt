@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://puddletrails.amirana.me/sitemap.xml
+Sitemap: https://puddletrails.amirana.app/sitemap.xml
