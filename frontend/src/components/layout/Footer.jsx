@@ -7,8 +7,8 @@ const Footer = () => {
     const { user } = useContext(AuthContext);
 
     return (
-        <footer className="border-t border-[#29201D]/10 px-5 py-4 sm:px-8 sm:py-5">
-            <div className="mx-auto grid max-w-7xl justify-items-center gap-3 text-center sm:grid-cols-[1fr_auto_1fr] sm:justify-items-stretch sm:gap-3 sm:text-left">
+        <footer className="border-t border-[#29201D]/10 py-4 sm:py-5">
+            <div className="pt-wrap grid justify-items-center gap-3 text-center sm:grid-cols-[1fr_auto_1fr] sm:justify-items-stretch sm:text-left">
                 <div className="flex flex-col items-center gap-0.5 sm:items-start">
                     <Link
                         to={user ? "/dashboard" : "/"}
@@ -35,14 +35,6 @@ const Footer = () => {
                     >
                         Privacy policy
                     </Link>
-                    {/* <a
-                        href="https://x.com/yourhandle"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="transition-colors hover:text-[#C94F46] focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C94F46]"
-                    >
-                        X
-                    </a> */}
                     <a
                         href="https://www.instagram.com/puddletrailsapp/"
                         target="_blank"
