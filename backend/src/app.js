@@ -30,6 +30,7 @@ app.use((error, req, res, next) => {
     const statusCode = error.statusCode || 500;
 
     res.status(statusCode).json({
+        ...(error instanceof ApiError && error.code ? { code: error.code } : {}),
         message: error.message || "Internal server error",
     });
 });

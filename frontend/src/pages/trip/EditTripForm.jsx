@@ -12,7 +12,7 @@ import posthog, { isPostHogConfigured } from "../../services/posthog.js";
 
 const EditTripForm = ({ trip, setTrip, days = [] }) => {
     const { tripId } = useParams();
-    const { accessToken } = useContext(AuthContext);
+    const { session } = useContext(AuthContext);
 
     const [isEditing, setIsEditing] = useState(false);
     const [submitError, setSubmitError] = useState("");
@@ -72,11 +72,11 @@ const EditTripForm = ({ trip, setTrip, days = [] }) => {
             };
             let response;
             try {
-                response = await updateTripService(tripId, tripUpdate, accessToken);
+                response = await updateTripService(tripId, tripUpdate, session);
             } catch (error) {
                 if (!tripUpdate.confirmCommentDeletion && error.message.includes("Confirm to continue")) {
                     if (!window.confirm("Shortening this trip will delete comments and replies on the removed days. Continue?")) return;
-                    response = await updateTripService(tripId, { ...tripUpdate, confirmCommentDeletion: true }, accessToken);
+                    response = await updateTripService(tripId, { ...tripUpdate, confirmCommentDeletion: true }, session);
                 } else {
                     throw error;
                 }

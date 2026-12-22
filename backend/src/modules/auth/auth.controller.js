@@ -40,18 +40,12 @@ const login = async (req, res) => {
 
     setRefreshCookie(res, refreshToken);
 
-    // res.cookie("accessToken", accessToken, {
-    //     httpOnly: true,
-    //     maxAge: 15 * 60 * 1000,
-    //     secure: true,
-    // });
-
     ApiResponse.ok(res, "Login successfully", { user, accessToken });
 };
 
 const refreshToken = async (req, res) => {
     const token = req.cookies?.refreshToken;
-    const { accessToken, refreshToken } = await authService.refresh(token);
+    const { accessToken, refreshToken } = await authService.refresh(token, req.body?.userId);
 
     setRefreshCookie(res, refreshToken);
 
@@ -59,7 +53,7 @@ const refreshToken = async (req, res) => {
 };
 
 const logout = async (req, res) => {
-    await authService.logout(req.user.id);
+    await authService.logout(req.user.id, req.cookies?.refreshToken);
     res.clearCookie("refreshToken", refreshCookieOptions());
     ApiResponse.ok(res, "Logout successfully");
 };

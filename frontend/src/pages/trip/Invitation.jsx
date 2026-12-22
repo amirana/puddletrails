@@ -12,7 +12,7 @@ import {
 
 const Invitation = () => {
     const { token } = useParams();
-    const { authLoading, accessToken } = useContext(AuthContext);
+    const { authLoading, session } = useContext(AuthContext);
     const navigate = useNavigate();
 
     const [invitation, setInvitation] = useState(null);
@@ -23,7 +23,7 @@ const Invitation = () => {
     useEffect(() => {
         if (authLoading) return;
 
-        if (!accessToken) {
+        if (!session) {
             const redirect = encodeURIComponent(`/invitations/${token}`);
             navigate(`/login?redirect=${redirect}`, { replace: true });
             return;
@@ -36,7 +36,7 @@ const Invitation = () => {
             setError("");
 
             try {
-                const result = await getInvitationService(token, accessToken);
+                const result = await getInvitationService(token, session);
                 if (!cancelled) setInvitation(result.data);
             } catch (loadError) {
                 if (!cancelled) setError(loadError.message);
@@ -50,14 +50,14 @@ const Invitation = () => {
         return () => {
             cancelled = true;
         };
-    }, [authLoading, accessToken, token, navigate]);
+    }, [authLoading, session, token, navigate]);
 
     const handleAccept = async () => {
         setActionLoading(true);
         setError("");
 
         try {
-            const result = await acceptInvitationService(token, accessToken);
+            const result = await acceptInvitationService(token, session);
             navigate(`/trips/${result.data.member.trip}`);
         } catch (actionError) {
             setError(actionError.message);
@@ -70,7 +70,7 @@ const Invitation = () => {
         setError("");
 
         try {
-            await declineInvitationService(token, accessToken);
+            await declineInvitationService(token, session);
             setInvitation((current) => ({ ...current, status: "declined" }));
         } catch (actionError) {
             setError(actionError.message);

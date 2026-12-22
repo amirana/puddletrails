@@ -62,7 +62,7 @@ const Composer = ({ initialText = "", placeholder, submitLabel, busy, onCancel, 
     );
 };
 
-const DayComments = ({ tripId, day, accessToken, user, role, setDays }) => {
+const DayComments = ({ tripId, day, session, user, role, setDays }) => {
     const [composer, setComposer] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -78,13 +78,13 @@ const DayComments = ({ tripId, day, accessToken, user, role, setDays }) => {
         setError("");
         try {
             if (editingId) {
-                const response = await updateDayComment(tripId, editingId, text, accessToken);
+                const response = await updateDayComment(tripId, editingId, text, session);
                 editLocal(response.data);
             } else {
                 const response = await createDayComment(tripId, day._id, {
                     text,
                     ...(parentCommentId ? { parentCommentId } : {}),
-                }, accessToken);
+                }, session);
                 setDays((current) => current.map((item) => item._id === day._id
                     ? { ...item, comments: [...(item.comments || []), response.data] }
                     : item));
@@ -110,7 +110,7 @@ const DayComments = ({ tripId, day, accessToken, user, role, setDays }) => {
         setBusy(true);
         setError("");
         try {
-            await deleteDayComment(tripId, comment._id, accessToken);
+            await deleteDayComment(tripId, comment._id, session);
             setDays((current) => current.map((item) => item._id === day._id
                 ? { ...item, comments: (item.comments || []).filter((existing) => existing._id !== comment._id && String(existing.parentComment) !== comment._id) }
                 : item));

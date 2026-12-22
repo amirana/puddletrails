@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, CalendarDays, MapPin, PlaneTakeoff, X } from "lucide-react";
 import AppHeader from "../../components/layout/AppHeader.jsx";
 import DestinationCombobox from "../../components/ui/DestinationCombobox.jsx";
+import { createTrip } from "../../services/TripService.js";
 import AuthContext from "../../context/AuthContext.jsx";
 import posthog, { isPostHogConfigured } from "../../services/posthog.js";
 import posthogLogger from "../../services/posthogLogger.js";
@@ -18,7 +19,7 @@ const CreateTrip = ({ modal = false, onClose }) => {
         watch,
     } = useForm({ mode: "onTouched" });
     const [serverError, setServerError] = useState("");
-    const { accessToken } = useContext(AuthContext);
+    const { session } = useContext(AuthContext);
     const navigate = useNavigate();
     const dialogRef = useRef(null);
     const returnFocusRef = useRef(null);
@@ -65,17 +66,7 @@ const CreateTrip = ({ modal = false, onClose }) => {
     const onSubmit = async (data) => {
         setServerError("");
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL}/api/trips/`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${accessToken}`,
-                },
-                credentials: "include",
-                body: JSON.stringify(data),
-            });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.message || "Something went wrong");
+            const result = await createTrip(data, session);
             const creationSurface = modal ? "dashboard_modal" : "trip_page";
             if (isPostHogConfigured) {
                 posthog.capture("trip_created", {

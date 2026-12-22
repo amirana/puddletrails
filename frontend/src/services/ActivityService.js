@@ -1,37 +1,22 @@
-const apiRequest = async (path, accessToken, options = {}) => {
-    const response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
-        ...options,
-        credentials: "include",
-        headers: {
-            ...(options.body ? { "Content-Type": "application/json" } : {}),
-            Authorization: `Bearer ${accessToken}`,
-            ...options.headers,
-        },
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.message || "The activity request failed.");
-    return result;
-};
-
-const createActivity = (tripId, dayId, activity, accessToken) =>
-    apiRequest(`/api/trips/${tripId}/days/${dayId}/activities`, accessToken, {
+const createActivity = (tripId, dayId, activity, session) =>
+    session.request(`/api/trips/${tripId}/days/${dayId}/activities`, {
         method: "POST",
         body: JSON.stringify(activity),
     });
 
-const updateActivity = (tripId, activityId, activity, accessToken) =>
-    apiRequest(`/api/trips/${tripId}/activities/${activityId}`, accessToken, {
+const updateActivity = (tripId, activityId, activity, session) =>
+    session.request(`/api/trips/${tripId}/activities/${activityId}`, {
         method: "PATCH",
         body: JSON.stringify(activity),
     });
 
-const deleteActivity = (tripId, activityId, accessToken) =>
-    apiRequest(`/api/trips/${tripId}/activities/${activityId}`, accessToken, {
+const deleteActivity = (tripId, activityId, session) =>
+    session.request(`/api/trips/${tripId}/activities/${activityId}`, {
         method: "DELETE",
     });
 
-const reorderActivities = (tripId, activities, accessToken) =>
-    apiRequest(`/api/trips/${tripId}/activities/reorder`, accessToken, {
+const reorderActivities = (tripId, activities, session) =>
+    session.request(`/api/trips/${tripId}/activities/reorder`, {
         method: "PATCH",
         body: JSON.stringify({ activities }),
     });

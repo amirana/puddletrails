@@ -58,7 +58,7 @@ const ItemForm = ({ item, busy, onCancel, onSave }) => {
     );
 };
 
-const TripChecklists = ({ tripId, accessToken, role }) => {
+const TripChecklists = ({ tripId, session, role }) => {
     const [checklists, setChecklists] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -78,7 +78,7 @@ const TripChecklists = ({ tripId, accessToken, role }) => {
             setError("");
             setLoadError(false);
             try {
-                const response = await getChecklists(tripId, accessToken);
+                const response = await getChecklists(tripId, session);
                 if (!cancelled) setChecklists(response.data);
             } catch (loadError) {
                 if (!cancelled) {
@@ -91,7 +91,7 @@ const TripChecklists = ({ tripId, accessToken, role }) => {
         };
         load();
         return () => { cancelled = true; };
-    }, [tripId, accessToken, reloadCount]);
+    }, [tripId, session, reloadCount]);
 
     const replaceChecklist = (checklist) => setChecklists((current) => current.map((item) => item._id === checklist._id ? checklist : item));
     const run = async (key, action) => {
@@ -110,7 +110,7 @@ const TripChecklists = ({ tripId, accessToken, role }) => {
     const handleCreateChecklist = async (values) => {
         try {
             await run("create", async () => {
-                const response = await createChecklist(tripId, values, accessToken);
+                const response = await createChecklist(tripId, values, session);
                 setChecklists((current) => [...current, response.data]);
                 if (isPostHogConfigured) {
                     posthog.capture("checklist_created", {
@@ -125,7 +125,7 @@ const TripChecklists = ({ tripId, accessToken, role }) => {
     const handleRenameChecklist = async (checklistId, values) => {
         try {
             await run(checklistId, async () => {
-                const response = await updateChecklist(tripId, checklistId, values, accessToken);
+                const response = await updateChecklist(tripId, checklistId, values, session);
                 replaceChecklist(response.data);
                 setEditingChecklistId("");
             });
@@ -136,7 +136,7 @@ const TripChecklists = ({ tripId, accessToken, role }) => {
         if (!window.confirm(`Delete “${checklist.title}” and all its items?`)) return;
         try {
             await run(checklist._id, async () => {
-                await deleteChecklist(tripId, checklist._id, accessToken);
+                await deleteChecklist(tripId, checklist._id, session);
                 setChecklists((current) => current.filter((item) => item._id !== checklist._id));
             });
         } catch { /* error is shown in the panel */ }
@@ -145,7 +145,7 @@ const TripChecklists = ({ tripId, accessToken, role }) => {
     const handleAddItem = async (checklistId, values) => {
         try {
             await run(checklistId, async () => {
-                const response = await createChecklistItem(tripId, checklistId, values.text, accessToken);
+                const response = await createChecklistItem(tripId, checklistId, values.text, session);
                 replaceChecklist(response.data);
                 setAddingItemId("");
             });
@@ -155,7 +155,7 @@ const TripChecklists = ({ tripId, accessToken, role }) => {
     const handleUpdateItem = async (checklistId, itemId, updates) => {
         try {
             await run(itemId, async () => {
-                const response = await updateChecklistItem(tripId, checklistId, itemId, updates, accessToken);
+                const response = await updateChecklistItem(tripId, checklistId, itemId, updates, session);
                 replaceChecklist(response.data);
                 if (isPostHogConfigured && Object.hasOwn(updates, "completed")) {
                     posthog.capture("checklist_item_completion_updated", {
@@ -170,7 +170,7 @@ const TripChecklists = ({ tripId, accessToken, role }) => {
     const handleDeleteItem = async (checklistId, itemId) => {
         try {
             await run(itemId, async () => {
-                const response = await deleteChecklistItem(tripId, checklistId, itemId, accessToken);
+                const response = await deleteChecklistItem(tripId, checklistId, itemId, session);
                 replaceChecklist(response.data);
             });
         } catch { /* error is shown in the panel */ }

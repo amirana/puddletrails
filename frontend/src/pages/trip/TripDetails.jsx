@@ -95,7 +95,7 @@ const formatDate = (date) =>
 
 const TripDetails = () => {
     const { tripId } = useParams();
-    const { accessToken, user } = useContext(AuthContext);
+    const { session, user } = useContext(AuthContext);
     const navigate = useNavigate();
     const {
         register,
@@ -151,7 +151,7 @@ const TripDetails = () => {
             setLoading(true);
             setPageError("");
             try {
-                const response = await getTripService(tripId, accessToken);
+                const response = await getTripService(tripId, session);
                 if (!cancelled) setTrip(response.data);
             } catch (error) {
                 if (!cancelled) setPageError(error.message);
@@ -159,11 +159,11 @@ const TripDetails = () => {
                 if (!cancelled) setLoading(false);
             }
         };
-        if (accessToken) fetchTrip();
+        if (session) fetchTrip();
         return () => {
             cancelled = true;
         };
-    }, [tripId, accessToken]);
+    }, [tripId, session]);
 
     useEffect(() => {
         let cancelled = false;
@@ -171,7 +171,7 @@ const TripDetails = () => {
             setDaysLoading(true);
             setDaysError("");
             try {
-                const response = await getTripDaysService(tripId, accessToken);
+                const response = await getTripDaysService(tripId, session);
                 if (!cancelled) setTripDays(response.data);
             } catch (error) {
                 if (!cancelled) setDaysError(error.message);
@@ -179,11 +179,11 @@ const TripDetails = () => {
                 if (!cancelled) setDaysLoading(false);
             }
         };
-        if (accessToken && tripReady) fetchDays();
+        if (session && tripReady) fetchDays();
         return () => {
             cancelled = true;
         };
-    }, [tripId, accessToken, tripReady, trip?.startDate, trip?.endDate]);
+    }, [tripId, session, tripReady, trip?.startDate, trip?.endDate]);
 
     const handleSendInvitation = async (data) => {
         setInviteState({ busy: true, message: "", error: "" });
@@ -192,7 +192,7 @@ const TripDetails = () => {
                 tripId,
                 data.email,
                 data.role,
-                accessToken,
+                session,
                 inviteDialog.traveler?._id,
             );
             if (isPostHogConfigured) {
@@ -219,7 +219,7 @@ const TripDetails = () => {
                 tripId,
                 memberId,
                 role,
-                accessToken,
+                session,
             );
             setTrip((current) => ({
                 ...current,
@@ -250,7 +250,7 @@ const TripDetails = () => {
         setMemberBusyId(member._id);
         setMemberError("");
         try {
-            await removeTripMemberService(tripId, member._id, accessToken);
+            await removeTripMemberService(tripId, member._id, session);
             setTrip((current) => ({
                 ...current,
                 members: current.members.filter(
@@ -274,7 +274,7 @@ const TripDetails = () => {
         setMemberBusyId("me");
         setMemberError("");
         try {
-            await leaveTripService(tripId, accessToken);
+            await leaveTripService(tripId, session);
             if (isPostHogConfigured) {
                 posthog.capture("trip_left");
             }
@@ -506,7 +506,7 @@ const TripDetails = () => {
                                             >
                                                 <TripItinerary
                                                     tripId={tripId}
-                                                    accessToken={accessToken}
+                                                    session={session}
                                                     user={user}
                                                     role={trip.role}
                                                     canEdit={
@@ -572,7 +572,7 @@ const TripDetails = () => {
                                             >
                                                 <TripBudget
                                                     tripId={tripId}
-                                                    accessToken={accessToken}
+                                                    session={session}
                                                     canEdit={
                                                         trip.role === "owner" ||
                                                         trip.role === "editor"
@@ -600,7 +600,7 @@ const TripDetails = () => {
                                             >
                                                 <TripChecklists
                                                     tripId={tripId}
-                                                    accessToken={accessToken}
+                                                    session={session}
                                                     role={trip.role}
                                                 />
                                             </Suspense>
@@ -627,7 +627,7 @@ const TripDetails = () => {
                                             >
                                                 <TripReservations
                                                     tripId={tripId}
-                                                    accessToken={accessToken}
+                                                    session={session}
                                                     role={trip.role}
                                                     days={tripDays}
                                                     setDays={setTripDays}
@@ -664,7 +664,7 @@ const TripDetails = () => {
                                                 )}
                                                 <TripTravelers
                                                     tripId={tripId}
-                                                    accessToken={accessToken}
+                                                    session={session}
                                                     travelers={travelers}
                                                     setTravelers={setTravelers}
                                                     canManage={trip.role === "owner"}

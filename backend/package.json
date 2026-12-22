@@ -13,6 +13,7 @@
         "multer": "^2.4.0"
     },
     "scripts": {
+        "test": "node --test",
         "start": "node server.js",
         "migrate:budget-minor-units": "node scripts/migrate-budget-minor-units.js"
     }

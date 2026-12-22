@@ -87,7 +87,7 @@ const ReservationForm = ({ reservation, days, busy, onCancel, onSave }) => {
     );
 };
 
-const TripReservations = ({ tripId, accessToken, role, days, setDays }) => {
+const TripReservations = ({ tripId, session, role, days, setDays }) => {
     const [reservations, setReservations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -113,7 +113,7 @@ const TripReservations = ({ tripId, accessToken, role, days, setDays }) => {
             setError("");
             setLoadError(false);
             try {
-                const response = await getReservations(tripId, accessToken);
+                const response = await getReservations(tripId, session);
                 if (!cancelled) saveReservations(response.data);
             } catch (loadError) {
                 if (!cancelled) {
@@ -126,17 +126,17 @@ const TripReservations = ({ tripId, accessToken, role, days, setDays }) => {
         };
         load();
         return () => { cancelled = true; };
-    }, [tripId, accessToken, reloadCount]);
+    }, [tripId, session, reloadCount]);
 
     const handleSave = async (values) => {
         setBusy(true);
         setError("");
         try {
             if (formReservation?._id) {
-                const response = await updateReservation(tripId, formReservation._id, values, accessToken);
+                const response = await updateReservation(tripId, formReservation._id, values, session);
                 saveReservations(reservations.map((item) => item._id === response.data._id ? response.data : item).sort((a, b) => new Date(a.date) - new Date(b.date)));
             } else {
-                const response = await createReservation(tripId, values, accessToken);
+                const response = await createReservation(tripId, values, session);
                 saveReservations([...reservations, response.data].sort((a, b) => new Date(a.date) - new Date(b.date)));
             }
             if (isPostHogConfigured) {
@@ -160,7 +160,7 @@ const TripReservations = ({ tripId, accessToken, role, days, setDays }) => {
         setBusy(true);
         setError("");
         try {
-            await deleteReservation(tripId, reservation._id, accessToken);
+            await deleteReservation(tripId, reservation._id, session);
             saveReservations(reservations.filter((item) => item._id !== reservation._id));
         } catch (deleteError) {
             setError(deleteError.message);
@@ -174,7 +174,7 @@ const TripReservations = ({ tripId, accessToken, role, days, setDays }) => {
         setError("");
         try {
             const tripDayId = reservation.tripDayId?._id || reservation.tripDayId || null;
-            const response = await updateReservation(tripId, reservation._id, { ...reservation, tripDayId, confirmed: !reservation.confirmed }, accessToken);
+            const response = await updateReservation(tripId, reservation._id, { ...reservation, tripDayId, confirmed: !reservation.confirmed }, session);
             saveReservations(reservations.map((item) => item._id === response.data._id ? response.data : item));
             if (isPostHogConfigured) {
                 posthog.capture("reservation_confirmation_updated", {
@@ -197,7 +197,7 @@ const TripReservations = ({ tripId, accessToken, role, days, setDays }) => {
         setUploadingReservationId(reservation._id);
         setError("");
         try {
-            const response = await uploadReservationAttachment(tripId, reservation._id, file, accessToken);
+            const response = await uploadReservationAttachment(tripId, reservation._id, file, session);
             saveReservations(reservations.map((item) => item._id === response.data._id ? response.data : item));
         } catch (uploadError) {
             setError(uploadError.message);
@@ -212,7 +212,7 @@ const TripReservations = ({ tripId, accessToken, role, days, setDays }) => {
         setBusy(true);
         setError("");
         try {
-            const response = await deleteReservationAttachment(tripId, reservation._id, attachment._id, accessToken);
+            const response = await deleteReservationAttachment(tripId, reservation._id, attachment._id, session);
             saveReservations(reservations.map((item) => item._id === response.data._id ? response.data : item));
         } catch (deleteError) {
             setError(deleteError.message);

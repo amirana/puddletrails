@@ -25,7 +25,7 @@ import {
 
 const TripItinerary = ({
     tripId,
-    accessToken,
+    session,
     user,
     role,
     canEdit,
@@ -67,8 +67,8 @@ const TripItinerary = ({
         setActivityError("");
         try {
             const response = editing
-                ? await updateActivity(tripId, editing._id, values, accessToken)
-                : await createActivity(tripId, dayId, values, accessToken);
+                ? await updateActivity(tripId, editing._id, values, session)
+                : await createActivity(tripId, dayId, values, session);
             updateLocalActivity(response.data);
             if (isPostHogConfigured) {
                 posthog.capture("activity_saved", {
@@ -87,7 +87,7 @@ const TripItinerary = ({
         setBusy(activity._id);
         setActivityError("");
         try {
-            await deleteActivity(tripId, activity._id, accessToken);
+            await deleteActivity(tripId, activity._id, session);
             setDays((current) => current.map((day) => {
                 const activities = (day.activities || [])
                     .filter((item) => item._id !== activity._id)
@@ -136,7 +136,7 @@ const TripItinerary = ({
         setBusy("reordering");
         setActivityError("");
         try {
-            await reorderActivities(tripId, positions, accessToken);
+            await reorderActivities(tripId, positions, session);
         } catch (moveError) {
             setDays(previousDays);
             setActivityError(moveError.message);
@@ -304,7 +304,7 @@ const TripItinerary = ({
                                 <DayComments
                                     tripId={tripId}
                                     day={day}
-                                    accessToken={accessToken}
+                                    session={session}
                                     user={user}
                                     role={role}
                                     setDays={setDays}

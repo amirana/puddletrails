@@ -107,48 +107,39 @@ const login = async ({ email, password }) => {
     delete userObj.password;
     delete userObj.refreshToken;
 
-    // todo: use cookie parser
-
     return { user: userObj, accessToken, refreshToken };
 };
 
-// Issues a new access token using a valid refresh token
-const refresh = async (token) => {
+const refresh = async (token, expectedUserId) => {
     if (!token) throw ApiError.unAuthorized("Refresh token missing");
 
-    const decoded = verifyRefreshToken(token);
-
-    const user = await User.findById(decoded.id).select("+refreshToken");
-
-    if (!user) throw ApiError.unAuthorized("User no longer exists");
-
-    // Verify the refresh token matches what's stored (prevents reuse of old tokens)
-    if (user.refreshToken !== hashToken(token)) {
-        throw ApiError.unAuthorized(
-            "Invalid refresh token — please log in again",
-        );
+    const { id } = verifyRefreshToken(token);
+    // The cookie may have changed if a different account logged in in another tab.
+    if (expectedUserId !== undefined && expectedUserId !== id) {
+        throw ApiError.unAuthorized("Account changed. Please log in again.");
     }
 
-    const accessToken = generateAccessToken({ id: user._id });
+    const accessToken = generateAccessToken({ id });
+    const refreshToken = generateRefreshToken({ id });
 
-    const refreshToken = generateRefreshToken({ id: user._id });
-
-    user.refreshToken = hashToken(refreshToken);
-    await user.save({ validateBeforeSave: false });
+    // Rotate only if this cookie is still current, including during concurrent logout.
+    const result = await User.updateOne(
+        { _id: id, refreshToken: hashToken(token) },
+        { $set: { refreshToken: hashToken(refreshToken) } },
+    );
+    if (!result.matchedCount) {
+        throw ApiError.unAuthorized("Invalid refresh token — please log in again");
+    }
 
     return { accessToken, refreshToken };
 };
 
-const logout = async (userId) => {
-    const user = await User.findById(userId);
-
-    if (!user) throw ApiError.unAuthorized("User not found");
-
-    // Clear stored refresh token so it can't be reused
-    user.refreshToken = undefined;
-    await user.save({ validateBeforeSave: false });
-
-    // await User.findByIdAndUpdate(userId, { refreshToken: null }); (same as above)
+const logout = async (userId, token) => {
+    if (!token) return;
+    await User.updateOne(
+        { _id: userId, refreshToken: hashToken(token) },
+        { $unset: { refreshToken: 1 } },
+    );
 };
 
 const forgotPassword = async (email) => {

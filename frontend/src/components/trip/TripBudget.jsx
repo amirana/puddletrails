@@ -132,7 +132,7 @@ const BudgetSettingsForm = ({ budget, onSave, onCancel, error, busy }) => {
     );
 };
 
-const TripBudget = ({ tripId, accessToken, canEdit }) => {
+const TripBudget = ({ tripId, session, canEdit }) => {
     const [budget, setBudget] = useState(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
@@ -147,16 +147,16 @@ const TripBudget = ({ tripId, accessToken, canEdit }) => {
     const loadBudget = useCallback(async () => {
         setLoadError("");
         try {
-            const response = await getBudget(tripId, accessToken);
+            const response = await getBudget(tripId, session);
             setBudget(response.data);
         } catch (error) {
             setLoadError(error.message);
         }
-    }, [tripId, accessToken]);
+    }, [tripId, session]);
 
     useEffect(() => {
         let cancelled = false;
-        getBudget(tripId, accessToken)
+        getBudget(tripId, session)
             .then((response) => {
                 if (!cancelled) setBudget(response.data);
             })
@@ -169,7 +169,7 @@ const TripBudget = ({ tripId, accessToken, canEdit }) => {
         return () => {
             cancelled = true;
         };
-    }, [tripId, accessToken]);
+    }, [tripId, session]);
 
     const retryLoading = async () => {
         setLoading(true);
@@ -184,7 +184,7 @@ const TripBudget = ({ tripId, accessToken, canEdit }) => {
             const response = await updateBudget(tripId, {
                 totalBudget: values.totalBudget,
                 currency: values.currency,
-            }, accessToken);
+            }, session);
             setBudget(response.data);
             if (isPostHogConfigured) {
                 posthog.capture("budget_saved", {
@@ -205,9 +205,9 @@ const TripBudget = ({ tripId, accessToken, canEdit }) => {
         setExpenseError("");
         try {
             if (expenseEditor?.expense) {
-                await updateExpense(tripId, expenseEditor.expense._id, values, accessToken);
+                await updateExpense(tripId, expenseEditor.expense._id, values, session);
             } else {
-                await createExpense(tripId, values, accessToken);
+                await createExpense(tripId, values, session);
             }
             if (isPostHogConfigured) {
                 posthog.capture("expense_saved", {
@@ -233,7 +233,7 @@ const TripBudget = ({ tripId, accessToken, canEdit }) => {
         setBusyExpenseId(expenseId);
         setExpenseError("");
         try {
-            await deleteExpense(tripId, expenseId, accessToken);
+            await deleteExpense(tripId, expenseId, session);
             setDeleteConfirmationId("");
             await loadBudget();
         } catch (error) {

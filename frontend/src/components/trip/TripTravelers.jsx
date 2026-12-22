@@ -7,7 +7,7 @@ import { tripField, tripFormCancel } from "./tripFormStyles.js";
 
 const rowAction = "rounded-lg px-3 py-2 text-xs font-semibold text-[#65554D] hover:bg-[#FFF0DF] disabled:opacity-50";
 
-const TripTravelers = ({ tripId, accessToken, travelers, setTravelers, canManage, onInvite, children }) => {
+const TripTravelers = ({ tripId, session, travelers, setTravelers, canManage, onInvite, children }) => {
     const [editing, setEditing] = useState(null);
     const [removingId, setRemovingId] = useState("");
     const [error, setError] = useState("");
@@ -24,7 +24,7 @@ const TripTravelers = ({ tripId, accessToken, travelers, setTravelers, canManage
     const save = async ({ name }) => {
         setError("");
         try {
-            const { data } = await saveTraveler(tripId, name.trim(), accessToken, editing._id);
+            const { data } = await saveTraveler(tripId, name.trim(), session, editing._id);
             setTravelers((current) => editing._id
                 ? current.map((traveler) => traveler._id === editing._id ? data : traveler)
                 : [...current, data]);
@@ -39,7 +39,7 @@ const TripTravelers = ({ tripId, accessToken, travelers, setTravelers, canManage
         setError("");
         setRemovingId(_id);
         try {
-            await removeTraveler(tripId, _id, accessToken);
+            await removeTraveler(tripId, _id, session);
             setTravelers((current) => current.filter((traveler) => traveler._id !== _id));
             if (editing?._id === _id) setEditing(null);
         } catch (requestError) {

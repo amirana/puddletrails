@@ -29,7 +29,7 @@ const formatDate = (date) =>
         : "Date TBD";
 
 const Dashboard = () => {
-    const { accessToken } = useContext(AuthContext);
+    const { session } = useContext(AuthContext);
     const [trips, setTrips] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -45,7 +45,7 @@ const Dashboard = () => {
             setLoading(true);
             setError("");
             try {
-                const response = await getTripsService(accessToken);
+                const response = await getTripsService(session);
                 if (!cancelled) setTrips(response.data || []);
             } catch (loadError) {
                 if (!cancelled) setError(loadError.message);
@@ -54,18 +54,18 @@ const Dashboard = () => {
             }
         };
 
-        if (accessToken) fetchTrips();
+        if (session) fetchTrips();
         return () => {
             cancelled = true;
         };
-    }, [accessToken]);
+    }, [session]);
 
     const handleDelete = async (tripId) => {
         if (!window.confirm("Delete this trip? This cannot be undone.")) return;
         setDeletingId(tripId);
         setError("");
         try {
-            await deleteTripService(tripId, accessToken);
+            await deleteTripService(tripId, session);
             if (isPostHogConfigured) {
                 posthog.capture("trip_deleted");
             }

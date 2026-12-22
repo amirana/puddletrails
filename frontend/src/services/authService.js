@@ -1,3 +1,5 @@
+import { withCookieLock } from "./session.js";
+
 const register = async (data) => {
     const response = await fetch(
         `${import.meta.env.VITE_API_URL}/api/auth/register`,
@@ -34,7 +36,7 @@ const resendVerificationEmail = async (email) => {
     return result;
 };
 
-const login = async (data) => {
+const login = (data) => withCookieLock(async () => {
     const response = await fetch(
         `${import.meta.env.VITE_API_URL}/api/auth/login`,
         {
@@ -51,94 +53,15 @@ const login = async (data) => {
     }
 
     return result;
-};
+});
 
-const logout = async (accessToken) => {
-    const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/auth/logout`,
-        {
-            method: "POST",
-            credentials: "include",
-            headers: {
-                Authorization: `Bearer ${accessToken}`,
-            },
-        },
-    );
-    const result = await response.json();
+const updateProfile = (session, data) =>
+    session.request("/api/auth/profile", { method: "PATCH", body: JSON.stringify(data) });
 
-    if (!response.ok) {
-        throw new Error(result.message || "Something went wrong.");
-    }
-
-    return result;
-};
-
-const refresh = async () => {
-    const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/auth/refresh`,
-        {
-            method: "POST",
-            credentials: "include",
-        },
-    );
-
-    const result = await response.json();
-
-    if (!response.ok) {
-        throw new Error(result.message || "Something went wrong.");
-    }
-
-    return result;
-};
-
-const profile = async (accessToken) => {
-    const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/auth/profile`,
-        {
-            method: "GET",
-            credentials: "include",
-            headers: {
-                Authorization: `Bearer ${accessToken}`,
-            },
-        },
-    );
-
-    const result = await response.json();
-
-    if (!response.ok) {
-        throw new Error(result.message || "Something went wrong.");
-    }
-
-    return result;
-};
-
-const updateProfile = async (accessToken, data) => {
-    const response = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/profile`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify(data),
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.message || "Unable to update your profile.");
-    return result;
-};
-
-const updateAvatar = async (accessToken, file) => {
+const updateAvatar = (session, file) => {
     const body = new FormData();
     body.append("avatar", file);
-    const response = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/profile/avatar`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { Authorization: `Bearer ${accessToken}` },
-        body,
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.message || "Unable to upload your profile photo.");
-    return result;
+    return session.request("/api/auth/profile/avatar", { method: "PATCH", body });
 };
 
 const forgotPassword = async (data) => {
@@ -187,9 +110,6 @@ export {
     register,
     resendVerificationEmail,
     login,
-    logout,
-    refresh,
-    profile,
     updateProfile,
     updateAvatar,
     forgotPassword,
