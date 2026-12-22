@@ -1,12 +1,12 @@
 import { Suspense, lazy } from "react";
 import { Routes, Route } from "react-router-dom";
 import "./App.css";
+import Login from "./pages/auth/Login.jsx";
+import Signup from "./pages/auth/Signup.jsx";
+import LandingPage from "./pages/LandingPage.jsx";
 import ProtectedRoute from "./components/ProtectedRoutes.jsx";
 
-const LandingPage = lazy(() => import("./pages/LandingPage.jsx"));
-const Signup = lazy(() => import("./pages/auth/Signup.jsx"));
 const VerifyEmail = lazy(() => import("./pages/auth/VerifyEmail.jsx"));
-const Login = lazy(() => import("./pages/auth/Login.jsx"));
 const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword.jsx"));
 const ResetPassword = lazy(() => import("./pages/auth/ResetPassword.jsx"));
 const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
