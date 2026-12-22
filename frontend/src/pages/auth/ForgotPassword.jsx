@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { MailCheck } from "lucide-react";
 import { forgotPassword } from "../../services/authService.js";
-import AuthLayout, { AuthHeading, AuthStatus, EmailField, RecoveryForm } from "./AuthLayout.jsx";
+import AuthLayout, { AuthHeading, AuthStatus, EmailField, AuthForm } from "./AuthLayout.jsx";
 import posthogLogger from "../../services/posthogLogger.js";
 
 const ForgotPassword = () => {
@@ -19,7 +19,6 @@ const ForgotPassword = () => {
             });
             setEmailSent(true);
         } catch (error) {
-            console.error("Forgot password error:", error);
             setSubmitError(error.message || "Unable to send the reset email.");
         }
     };
@@ -35,10 +34,10 @@ const ForgotPassword = () => {
                     <AuthHeading title="Forgot your" accent="password?">
                         Enter your email and we’ll send you a reset link.
                     </AuthHeading>
-                    <RecoveryForm onSubmit={handleSubmit(onSubmit)} error={submitError} submitting={isSubmitting}
+                    <AuthForm recovery onSubmit={handleSubmit(onSubmit)} error={submitError} submitting={isSubmitting}
                         action="Send me a reset link" pending="Sending reset link…">
                         <EmailField register={register} error={errors.email} />
-                    </RecoveryForm>
+                    </AuthForm>
                 </>
             )}
         </AuthLayout>

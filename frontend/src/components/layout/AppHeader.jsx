@@ -51,7 +51,8 @@ export const AccountControls = ({ onHomePage = false }) => {
             <button
                 type="button"
                 onClick={handleLogout}
-                className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-[#65554D] transition-colors hover:bg-[#FFF0DF] hover:text-[#29201D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9573F] sm:px-3 sm:text-sm"
+                aria-label="Log out"
+                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-xs font-semibold text-[#65554D] transition-colors hover:bg-[#FFF0DF] hover:text-[#29201D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9573F] sm:px-3 sm:text-sm"
             >
                 <LogOut className="h-4 w-4" />
                 <span className={onHomePage ? undefined : "hidden sm:inline"}>Log out</span>

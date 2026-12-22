@@ -11,7 +11,7 @@ import chat from "../assets/chat.webp";
 import bag from "../assets/bag.webp";
 import wallet from "../assets/wallet.webp";
 import sailing from "../assets/sailing.webp";
-import logo from "../assets/logo.webp";
+import BrandLink from "../components/layout/BrandLink.jsx";
 import demoVideo from "../assets/demo_video.mp4";
 import poster from "../assets/demo-poster.jpg";
 
@@ -51,9 +51,7 @@ function LandingHeader() {
         <header>
             <nav className="pt-wrap flex h-[100px] items-center justify-between gap-[30px] font-bold stacked:h-[80px]
                 stacked:gap-[12px] [&_a:not(.group):hover]:text-[#bc3928]" aria-label="Main navigation">
-                <Link to="/" className="w-[168px] shrink-0 overflow-hidden stacked:w-[clamp(108px,32vw,148px)]">
-                    <img className="-mt-[7%] -ml-[30%] w-[155%] max-w-none mix-blend-multiply" src={logo} width="2172" height="724" alt="PuddleTrails" />
-                </Link>
+                <BrandLink />
                 <div className="flex items-center gap-[32px] nav-compact:gap-[16px] nav-compact:text-[14px] stacked:hidden">
                     <a href="#features">Features</a>
                     <a href="#how-it-works">How it works</a>

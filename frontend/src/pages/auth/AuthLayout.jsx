@@ -3,7 +3,7 @@ import { resendVerificationEmail } from "../../services/authService.js";
 import { Link } from "react-router-dom";
 import { buttonStyles } from "../../components/ui/buttonStyles.js";
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
-import logo from "../../assets/logo.webp";
+import BrandLink from "../../components/layout/BrandLink.jsx";
 import friends from "../../assets/illustration2.webp";
 import Postcard, { PaperPlane } from "../../components/landing/Postcard.jsx";
 
@@ -11,10 +11,8 @@ export default function AuthLayout({ signup = false, children }) {
     return (
         <div className="scrapbook flex min-h-svh flex-col overflow-clip bg-[#fffbf2] font-copy text-[16px] leading-[1.5] tracking-[.012em] text-[#342019]">
             <header className="pt-wrap flex h-[100px] items-center justify-between stacked:h-[80px]">
-                <Link to="/" className="w-[168px] overflow-hidden stacked:w-[clamp(108px,32vw,148px)]">
-                    <img className="-mt-[7%] -ml-[30%] w-[155%] max-w-none mix-blend-multiply" src={logo} width="2172" height="724" alt="PuddleTrails" />
-                </Link>
-                <Link to="/" className="group inline-flex items-center gap-2 py-2 text-[15px] font-bold hover:text-[#bc3928]">
+                <BrandLink />
+                <Link to="/" className="group auth-link inline-flex items-center gap-2 py-2 text-[15px] text-[#342019] hover:text-[#bc3928]">
                     <ArrowLeft size={18} aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:-translate-x-1" />
                     Back home
                 </Link>
@@ -63,7 +61,7 @@ export function AuthField({ label, error, hint, action, type = "text", ...input 
                 <input {...input} id={input.name} type={password && visible ? "text" : type}
                     aria-invalid={!!error} aria-describedby={message ? input.name + "-note" : undefined}
                     className={`auth-input block h-[50px] w-full rounded-[14px] border border-[#dfd1c2] bg-white px-[15px] text-[16px] [color-scheme:light]
-                        outline-none placeholder:text-[#99897f] hover:border-[#beaa95] focus:border-trail-coral focus:ring-4 focus:ring-[#ffe4d8]
+                        outline-none placeholder:text-[#99897f] hover:border-[#beaa95] focus:border-trail-coral
                         aria-invalid:border-[#b42318] motion-safe:transition ${password ? "pr-[50px]" : ""}`} />
                 {password && (
                     <button type="button" aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`} aria-pressed={visible}
@@ -92,7 +90,7 @@ export function AuthSwitch({ signup = false }) {
     return (
         <p className="mt-[26px] text-center text-[15px] text-[#624e44]">
             {signup ? "Already have an account?" : "New to PuddleTrails?"}{" "}
-            <Link className="font-bold text-[#b73a2a] underline-offset-4 hover:underline" to={signup ? "/login" : "/signup"}>
+            <Link className="auth-link" to={signup ? "/login" : "/signup"}>
                 {signup ? "Log in" : "Sign up"}
             </Link>
         </p>
@@ -125,7 +123,7 @@ export function ResendVerification({ getValues }) {
     return (
         <div className="mt-3 text-[14px]">
             <button type="button" onClick={resend} disabled={sending}
-                className="font-bold text-[#b73a2a] underline-offset-4 hover:underline disabled:opacity-60">
+                className="auth-link disabled:opacity-60">
                 {sending ? "Sending…" : "Resend verification email"}
             </button>
             {status && <p className="mt-2 text-[#624e44]" role="status">{status}</p>}
@@ -133,7 +131,7 @@ export function ResendVerification({ getValues }) {
     );
 }
 
-export function AuthStatus({ icon: Icon, title, accent, loading = false, error = false, to = "/login", action = "Back to log in", children }) {
+export function AuthStatus({ icon: Icon, title, accent, loading = false, error = false, to = "/login", action = "Back to log in", extra, children }) {
     const iconStyle = loading ? "motion-safe:animate-spin text-[#9b4a3e]" : error ? "text-[#b73a2a]" : "text-[#287560]";
     return (
         <>
@@ -141,6 +139,7 @@ export function AuthStatus({ icon: Icon, title, accent, loading = false, error =
                 <Icon className={`mb-4 ${iconStyle}`} size={40} aria-hidden="true" />
                 <AuthHeading title={title} accent={accent}>{children}</AuthHeading>
             </div>
+            {extra}
             {!loading && (
                 <Link to={to} className={buttonStyles({ size: "form", className: "mt-7 w-full" })}>
                     {action} <ArrowRight size={19} aria-hidden="true" />
@@ -150,21 +149,24 @@ export function AuthStatus({ icon: Icon, title, accent, loading = false, error =
     );
 }
 
-export function RecoveryForm({ onSubmit, error, submitting, action, pending, children }) {
+export function AuthForm({ recovery, onSubmit, error, submitting, action, pending, signup, resend, children }) {
     return (
         <>
-            <form className="mt-[28px] space-y-[20px]" onSubmit={onSubmit} noValidate>
+            <form className={signup ? "mt-[26px] space-y-[16px]" : "mt-[28px] space-y-[20px]"} onSubmit={onSubmit} noValidate>
                 {children}
                 {error && <p className="rounded-xl bg-[#fff0ed] px-4 py-3 text-sm text-[#a33128]" role="alert">{error}</p>}
+                {resend && <ResendVerification getValues={resend} />}
                 <button className={buttonStyles({ size: "form", className: "w-full" })} type="submit" disabled={submitting}>
                     {submitting ? pending : (
                         <>{action} <ArrowRight size={19} className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" /></>
                     )}
                 </button>
             </form>
-            <p className="mt-[26px] text-center text-[15px]">
-                <Link to="/login" className="font-bold text-[#b73a2a] underline-offset-4 hover:underline">Back to log in</Link>
-            </p>
+            {recovery && (
+                <p className="mt-[26px] text-center text-[15px]">
+                    <Link to="/login" className="auth-link">Back to log in</Link>
+                </p>
+            )}
         </>
     );
 }

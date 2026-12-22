@@ -1,12 +1,8 @@
 import { useContext, useState } from "react";
 import { useForm } from "react-hook-form";
-import { ArrowRight } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthContext from "../../context/AuthContext.jsx";
-import { buttonStyles } from "../../components/ui/buttonStyles.js";
-import AuthLayout, { AuthHeading, AuthField, AuthSwitch, EmailField, ResendVerification } from "./AuthLayout.jsx";
-
-const primaryButton = buttonStyles({ size: "form", className: "w-full" });
+import AuthLayout, { AuthHeading, AuthField, AuthForm, AuthSwitch, EmailField } from "./AuthLayout.jsx";
 
 const Login = () => {
     const [submitError, setSubmitError] = useState("");
@@ -19,8 +15,7 @@ const Login = () => {
         setSubmitError("");
         try {
             await login(data);
-            const redirect = searchParams.get("redirect");
-            redirect ? navigate(redirect) : navigate("/dashboard");
+            navigate(searchParams.get("redirect") || "/dashboard");
         } catch (error) {
             setSubmitError(error.message || "Unable to log in.");
         }
@@ -29,17 +24,13 @@ const Login = () => {
     return (
         <AuthLayout>
             <AuthHeading title="Welcome" accent="back.">Log in to see what your crew has planned.</AuthHeading>
-            <form className="mt-[28px] space-y-[20px]" onSubmit={handleSubmit(onSubmit)} noValidate>
+            <AuthForm onSubmit={handleSubmit(onSubmit)} error={submitError} submitting={isSubmitting}
+                action="Log in" pending="Logging in…" resend={submitError.toLowerCase().includes("verify your email") && getValues}>
                 <EmailField register={register} error={errors.email} />
                 <AuthField label="Password" type="password" autoComplete="current-password" error={errors.password}
-                    action={<Link to="/forgot-password" className="text-[#b73a2a] underline-offset-4 hover:underline">Forgot password?</Link>}
+                    action={<Link to="/forgot-password" className="auth-link">Forgot password?</Link>}
                     {...register("password", { required: "Password is required." })} />
-                {submitError && <p className="rounded-xl bg-[#fff0ed] px-4 py-3 text-sm text-[#a33128]" role="alert">{submitError}</p>}
-                {submitError.toLowerCase().includes("verify your email") && <ResendVerification getValues={getValues} />}
-                <button className={primaryButton} type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? "Logging in…" : <>Log in <ArrowRight size={19} className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" /></>}
-                </button>
-            </form>
+            </AuthForm>
             <AuthSwitch />
         </AuthLayout>
     );

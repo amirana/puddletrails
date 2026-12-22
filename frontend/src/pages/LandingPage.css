@@ -15,11 +15,15 @@
     @apply mx-auto w-[min(1142px,90%)] narrow:w-[calc(100%-32px)];
 }
 
+@utility auth-link {
+    @apply font-bold text-[#b73a2a] underline-offset-4 hover:underline focus-visible:underline focus-visible:decoration-2 focus-visible:outline-hidden;
+}
+
 @utility pt-label {
     @apply inline-flex items-center gap-[8px] font-label text-[13px] leading-[1.4] font-bold uppercase tracking-[.08em] text-[#9b4a3e] phone:text-[11px];
 }
 
-.scrapbook :focus-visible { outline: 3px solid #207364; outline-offset: 5px; }
+.scrapbook :focus-visible:not(.auth-input, .auth-link) { outline: 3px solid #207364; outline-offset: 5px; }
 
 .pt-photo::before {
     content: "";

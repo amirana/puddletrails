@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { BadgeCheck, CircleAlert } from "lucide-react";
 import { resetPassword } from "../../services/authService.js";
 import { useParams } from "react-router-dom";
-import AuthLayout, { AuthField, AuthHeading, AuthStatus, RecoveryForm } from "./AuthLayout.jsx";
+import AuthLayout, { AuthField, AuthHeading, AuthStatus, AuthForm } from "./AuthLayout.jsx";
 
 const ResetPassword = () => {
     const [submitError, setSubmitError] = useState("");
@@ -53,7 +53,7 @@ const ResetPassword = () => {
             <AuthHeading title="Set a new" accent="password.">
                 Use at least 8 characters, including an uppercase letter and a number.
             </AuthHeading>
-            <RecoveryForm onSubmit={handleSubmit(onSubmit)} error={submitError} submitting={isSubmitting}
+            <AuthForm recovery onSubmit={handleSubmit(onSubmit)} error={submitError} submitting={isSubmitting}
                 action="Update password" pending="Updating password…">
                 <AuthField label="New password" type="password" autoComplete="new-password" error={errors.password}
                     {...register("password", {
@@ -66,7 +66,7 @@ const ResetPassword = () => {
                         required: "Please confirm your password.",
                         validate: value => value === getValues("password") || "Passwords do not match.",
                     })} />
-            </RecoveryForm>
+            </AuthForm>
         </AuthLayout>
     );
 };
