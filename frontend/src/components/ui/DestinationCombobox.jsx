@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Country, City, State } from "country-state-city";
 
 let allCities = null;
@@ -8,11 +8,10 @@ const getAllCities = () => {
 };
 const allCountries = Country.getAllCountries();
 
-const DestinationCombobox = ({ id, value, onChange, error, inputClassName }) => {
+const DestinationCombobox = ({ value, onChange, onBlur, error, inputClassName, ...inputProps }) => {
     const [query, setQuery] = useState(value || "");
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
-    const containerRef = useRef(null);
     const listboxId = useId();
 
     const suggestions = useMemo(() => {
@@ -40,35 +39,21 @@ const DestinationCombobox = ({ id, value, onChange, error, inputClassName }) => 
                 return {
                     label: `${c.name}, ${state?.name ?? c.stateCode}, ${country?.name ?? c.countryCode}`,
                     type: "city",
-                    city: c.name,
-                    state: state?.name,
-                    stateCode: c.stateCode,
-                    country: country?.name,
-                    countryCode: c.countryCode,
                 };
             });
 
         return [...cityMatches, ...countryMatches];
     }, [query]);
 
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (
-                containerRef.current &&
-                !containerRef.current.contains(e.target)
-            )
-                setIsOpen(false);
-        };
-        document.addEventListener("mousedown", handleClickOutside);
-        return () =>
-            document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
+    const closeSuggestions = () => {
+        setIsOpen(false);
+        setActiveIndex(-1);
+    };
 
     const selectOption = (option) => {
         setQuery(option.label);
         onChange(option.label);
-        setIsOpen(false);
-        setActiveIndex(-1);
+        closeSuggestions();
     };
 
     const handleKeyDown = (e) => {
@@ -85,17 +70,18 @@ const DestinationCombobox = ({ id, value, onChange, error, inputClassName }) => 
             e.preventDefault();
             selectOption(suggestions[activeIndex]);
         } else if (e.key === "Escape") {
-            setIsOpen(false);
+            e.preventDefault();
+            closeSuggestions();
         }
     };
 
     return (
-        <div ref={containerRef} className="relative">
+        <div className="relative">
             <input
-                id={id}
+                {...inputProps}
                 type="text"
                 role="combobox"
-                aria-expanded={isOpen}
+                aria-expanded={isOpen && suggestions.length > 0}
                 aria-controls={listboxId}
                 aria-autocomplete="list"
                 aria-activedescendant={
@@ -110,17 +96,20 @@ const DestinationCombobox = ({ id, value, onChange, error, inputClassName }) => 
                     setActiveIndex(-1);
                 }}
                 onFocus={() => setIsOpen(true)}
+                onBlur={() => {
+                    closeSuggestions();
+                    onBlur?.();
+                }}
                 onKeyDown={handleKeyDown}
                 autoComplete="off"
                 placeholder="e.g. Goa, India"
-                className={inputClassName ?? `w-full rounded-xl border px-3.5 py-3 text-sm font-normal text-[#29201D] outline-none transition-colors placeholder:text-[#A99A90] focus:border-[#E9573F] focus:ring-2 focus:ring-[#E9573F]/15 ${
-                    error ? "border-red-400" : "border-[#EAE2D9]"
-                }`}
+                className={inputClassName}
             />
             {isOpen && suggestions.length > 0 && (
                 <ul
                     id={listboxId}
                     role="listbox"
+                    onMouseDown={event => event.preventDefault()}
                     className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-[#EAE2D9] bg-white py-1 text-sm shadow-[0_12px_32px_rgba(60,40,30,0.14)]"
                 >
                     {suggestions.map((option, index) => (
@@ -129,7 +118,7 @@ const DestinationCombobox = ({ id, value, onChange, error, inputClassName }) => 
                             id={`${listboxId}-${index}`}
                             role="option"
                             aria-selected={index === activeIndex}
-                            onMouseDown={() => selectOption(option)}
+                            onClick={() => selectOption(option)}
                             className={`cursor-pointer px-4 py-2 ${
                                 index === activeIndex
                                     ? "bg-[#FFF0C4]"

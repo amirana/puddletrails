@@ -1,9 +1,9 @@
 const TripSectionHeading = ({ label, title, dialogTitleId, description, children }) => (
-    <header className={`flex items-start justify-between gap-4 ${dialogTitleId ? "" : "flex-wrap"}`}>
+    <header className={`flex justify-between gap-3 ${dialogTitleId ? "items-start" : "flex-wrap items-center"}`}>
         <div className="min-w-0">
-            <p className="font-label text-xs font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">{label}</p>
-            <h2 id={dialogTitleId} className="mt-1 mb-0 text-xl leading-tight font-extrabold text-[#29201D]">{title}</h2>
-            {description && <p className="mt-1 text-sm leading-6 text-[#786A62]">{description}</p>}
+            {label && <p className="pt-label">{label}</p>}
+            <h2 id={dialogTitleId} className="m-0 font-scoutie text-[clamp(25px,2.4vw,34px)] leading-[1.15] font-extrabold tracking-[-.006em] text-[#342019] wrap-anywhere">{title}</h2>
+            {description && <p className="mt-[6px] text-[15px] text-[#65554d] phone:text-[14px]">{description}</p>}
         </div>
         {children}
     </header>

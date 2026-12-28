@@ -1,3 +1,6 @@
+import mongoose from "mongoose";
+import PendingTrip from "../trip/pending-trip.model.js";
+import { saveDraft, validateDraft } from "../trip/import-trip.service.js";
 import crypto from "crypto";
 import User from "./auth.model.js";
 import ApiError from "../../common/utils/api-error.js";
@@ -42,19 +45,26 @@ const deliverVerificationEmail = async (user) => {
     }
 };
 
-const register = async ({ firstName, lastName, email, password }) => {
+const register = async ({ firstName, lastName, email, password, guestTrip }) => {
     // user registration
     const existing = await User.findOne({ email });
 
     if (existing) throw ApiError.conflict("Email already exists");
 
-    const user = await User.create({
-        firstName,
-        lastName,
-        email,
-        password,
-    });
+    if (guestTrip) validateDraft(guestTrip);
+    const fields = { firstName, lastName, email, password };
+    const user = guestTrip
+        ? await mongoose.connection.transaction(async session => {
+            const [account] = await User.create([fields], { session });
+            await PendingTrip.create([{
+                _id: account._id, draft: guestTrip,
+                expiresAt: new Date(Date.now() + 7 * 86400000),
+            }], { session });
+            return account;
+        })
+        : await User.create(fields);
 
+    user.$session(null);
     const verificationEmailSent = await deliverVerificationEmail(user);
 
     const userObj = user.toObject();
@@ -62,7 +72,7 @@ const register = async ({ firstName, lastName, email, password }) => {
     delete userObj.verificationToken;
     delete userObj._id;
 
-    return { ...userObj, verificationEmailSent };
+    return { ...userObj, verificationEmailSent, guestTripSaved: Boolean(guestTrip) };
 };
 
 const resendVerificationEmail = async (email) => {
@@ -190,31 +200,29 @@ const verifyEmail = async (token) => {
         throw ApiError.badRequest("Invalid or expired verification token");
     }
 
-    // DB stores SHA256(raw). Links / email use the raw token — we hash for lookup.
-    // If you paste the hash from MongoDB into Postman, hashing again would not match;
-    // so we also try a direct match on the stored value.
+    const verificationToken = hashToken(trimmed);
+    const user = await User.findOne({ verificationToken }).select("_id");
+    const invalid = () => ApiError.badRequest("Invalid or expired verification token");
+    if (!user) throw invalid();
 
-    const hashedInput = hashToken(trimmed);
-    let user = await User.findOne({ verificationToken: hashedInput }).select(
-        "+verificationToken",
-    );
-
-    // if user not found
-    if (!user) {
-        user = await User.findOne({ verificationToken: trimmed }).select(
-            "+verificationToken",
+    const pending = await PendingTrip.findById(user._id).lean();
+    const draft = pending?.expiresAt > new Date() ? pending.draft : null;
+    const verify = async session => {
+        const result = await User.updateOne(
+            { _id: user._id, verificationToken },
+            {
+                $set: { isVerified: true, ...(draft && { verifiedGuestId: draft.id }) },
+                $unset: { verificationToken: 1 },
+            },
+            { session },
         );
-    }
-
-    if (!user)
-        throw ApiError.badRequest("Invalid or expired verification token");
-
-    await User.findByIdAndUpdate(user._id, {
-        $set: { isVerified: true },
-        $unset: { verificationToken: 1 },
-    });
-
-    return user;
+        if (!result.modifiedCount) throw invalid();
+        if (draft) await saveDraft(draft, user._id, session);
+        if (pending) await PendingTrip.deleteOne({ _id: user._id }, { session });
+    };
+    if (pending) await mongoose.connection.transaction(verify);
+    else await verify();
+    return { guestTripImported: Boolean(draft) };
 };
 
 const profile = async (userId) => {

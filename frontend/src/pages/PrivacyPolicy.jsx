@@ -8,7 +8,8 @@ const sections = [
         title: "Information we collect",
         paragraphs: [
             "When you create an account, we collect your name and email address, and a securely hashed password. You may also add profile details such as a photo, city, or country.",
-            "When you plan a trip, we store the details you add, such as destinations, dates, itineraries, notes, comments, checklists, budgets, expenses, bookings, and attached files. Please avoid adding information that your group does not need.",
+            "Guest trips are saved in this browser using IndexedDB. Anyone using the same browser profile can open them. Delete the trip or clear site data to remove it. If you choose to save the trip at signup, we store a temporary copy for up to 7 days. Verifying your email during that time moves it to your account. We remove the local backup when you open your dashboard in the original browser.",
+            "When you plan a trip with an account, we store the details you add, such as destinations, dates, itineraries, notes, comments, checklists, budgets, expenses, bookings, and attached files. Please avoid adding information that your group does not need.",
         ],
     },
     {

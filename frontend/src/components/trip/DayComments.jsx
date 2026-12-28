@@ -54,7 +54,7 @@ const Composer = ({ initialText = "", placeholder, submitLabel, busy, onCancel, 
                 className={`${tripField} resize-y`}
             />
             {errors.text && <p className="mt-1 text-xs text-red-600">{errors.text.message}</p>}
-            <div className="mt-2 flex justify-end gap-2">
+            <div className="mt-2 flex flex-wrap justify-end gap-2">
                 <button type="button" onClick={onCancel} disabled={busy || isSubmitting} className={tripFormCancel}>Cancel</button>
                 <button type="submit" disabled={busy || isSubmitting} className={buttonStyles()}>{isSubmitting ? "Saving…" : submitLabel}</button>
             </div>
@@ -122,23 +122,23 @@ const DayComments = ({ tripId, day, session, user, role, setDays }) => {
     };
 
     return (
-        <div className="mt-3 border-t border-[#EAE2D9] pt-3">
-            <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#29201D]">
+        <div className="mt-6 border-t border-[#eae2d9] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+                <h4 className="flex items-center gap-2 text-[17px] font-bold">
                     <MessageCircle className="h-4 w-4 text-[#E9573F]" />
-                    <span>Conversation</span>
-                    <span className="rounded-full bg-[#FFF0DF] px-2 py-0.5 text-xs font-semibold text-[#9B4A3E]">{comments.length}</span>
-                </div>
-                {!composer && <button type="button" onClick={() => setComposer({ mode: "new" })} className="text-xs font-bold text-[#C94F46] transition hover:text-[#9B4A3E]">Add comment</button>}
+                    Comments
+                    <span className="rounded-full bg-[#f7f2ec] px-2 py-0.5 text-[14px] text-[#51443e]">{comments.length}</span>
+                </h4>
+                {!composer && <button type="button" onClick={() => setComposer({ mode: "new" })} className="min-h-[44px] text-[14px] font-bold text-[#943528] hover:underline">Add comment</button>}
             </div>
             {error && <p role="alert" className="mt-3 rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">{error}</p>}
-            <ul className="mt-2 divide-y divide-[#EEE7DF]">
+            <ul className="mt-3 empty:hidden divide-y divide-[#EEE7DF]">
                 {roots.map((comment) => {
                     const replies = comments.filter((item) => String(item.parentComment) === comment._id);
                     return (
                         <li key={comment._id} className="py-4 first:pt-1 last:pb-0">
                             <CommentBody comment={comment} isAuthor={isAuthor(comment)} canDelete={isAuthor(comment) || role === "owner"} busy={busy} composer={composer} setComposer={setComposer} submit={submit} remove={remove} />
-                            {replies.length > 0 && <ul className="ml-3 mt-4 space-y-2 border-l-2 border-[#F4D6C5] pl-3 sm:ml-7">{replies.map((reply) => (
+                            {replies.length > 0 && <ul className="mt-3 ml-[17px] space-y-3 border-l-2 border-[#e6dcd0] pl-4 phone:ml-2 phone:pl-2">{replies.map((reply) => (
                                 <li key={reply._id} className="py-2 first:pt-0 last:pb-0">
                                     <CommentBody comment={reply} isAuthor={isAuthor(reply)} canDelete={isAuthor(reply) || role === "owner"} busy={busy} composer={composer} setComposer={setComposer} submit={submit} remove={remove} />
                                 </li>
@@ -153,33 +153,31 @@ const DayComments = ({ tripId, day, session, user, role, setDays }) => {
 };
 
 const CommentBody = ({ comment, isAuthor, canDelete, busy, composer, setComposer, submit, remove }) => (
-    <div>
-        <div className="flex items-start gap-3">
-            <div aria-hidden="true" className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFE5D9] text-[10px] font-bold uppercase tracking-wide text-[#9B4A3E]">
-                {authorName(comment).split(/\s+/).map((part) => part[0]).join("").slice(0, 2)}
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3">
+        <div aria-hidden="true" className="flex size-[36px] shrink-0 items-center justify-center rounded-full bg-[#FFE5D9] text-[12px] font-bold uppercase tracking-wide text-[#9B4A3E]">
+            {authorName(comment).split(/\s+/).map((part) => part[0]).join("").slice(0, 2)}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <span className="text-[15px] font-bold text-[#29201D]">{authorName(comment)}</span>
+                <time className="text-[13px] text-[#65554d]" dateTime={comment.createdAt} title={exactCommentDate(comment.createdAt)}>{commentDate(comment.createdAt)}</time>
+                {comment.editedAt && <span className="text-[13px] text-[#65554d]">(edited)</span>}
             </div>
-            <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="text-sm font-semibold text-[#29201D]">{authorName(comment)}</span>
-                    <time className="text-xs text-[#786A62]" dateTime={comment.createdAt} title={exactCommentDate(comment.createdAt)}>{commentDate(comment.createdAt)}</time>
-                    {comment.editedAt && <span className="text-xs text-[#786A62]">(edited)</span>}
-                </div>
-        {composer?.mode === "edit" && composer.comment._id === comment._id ? (
-            <Composer key={comment._id} initialText={comment.text} placeholder="Edit your comment" submitLabel="Save" busy={busy} onCancel={() => setComposer(null)} onSubmit={(text) => submit(text, null, comment._id)} />
-        ) : (
-            <>
-                <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-[#51443D]">{comment.text}</p>
-                <div className="mt-2 flex flex-wrap gap-3">
-                    {!comment.parentComment && <button type="button" disabled={busy} onClick={() => setComposer({ mode: "reply", comment })} className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8C7C72] transition hover:text-[#9B4A3E] disabled:opacity-50"><Reply className="h-3 w-3" /> Reply</button>}
-                    {isAuthor && <button type="button" disabled={busy} onClick={() => setComposer({ mode: "edit", comment })} className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8C7C72] transition hover:text-[#9B4A3E] disabled:opacity-50"><Pencil className="h-3 w-3" /> Edit</button>}
-                    {canDelete && <button type="button" disabled={busy} onClick={() => remove(comment)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8C7C72] transition hover:text-red-700 disabled:opacity-50"><Trash2 className="h-3 w-3" /> Delete</button>}
-                </div>
-                {composer?.mode === "reply" && composer.comment._id === comment._id && (
-                    <Composer key={`reply-${comment._id}`} placeholder={`Reply to ${authorName(comment)}`} submitLabel="Reply" busy={busy} onCancel={() => setComposer(null)} onSubmit={(text) => submit(text, comment._id)} />
-                )}
-            </>
-        )}
-            </div>
+        <div className="col-start-2 min-w-0 phone:col-span-full">
+            {composer?.mode === "edit" && composer.comment._id === comment._id ? (
+                <Composer key={comment._id} initialText={comment.text} placeholder="Edit your comment" submitLabel="Save" busy={busy} onCancel={() => setComposer(null)} onSubmit={(text) => submit(text, null, comment._id)} />
+            ) : (
+                <>
+                    <p className="mt-1 whitespace-pre-wrap text-[16px] leading-relaxed text-[#342019]">{comment.text}</p>
+                    <div className="mt-1 flex flex-wrap gap-x-4 empty:hidden">
+                        {!comment.parentComment && <button type="button" disabled={busy} onClick={() => setComposer({ mode: "reply", comment })} className="inline-flex min-h-[40px] items-center gap-1 text-[14px] font-semibold text-[#65554d] transition hover:text-[#9B4A3E] disabled:opacity-50"><Reply className="h-3 w-3" /> Reply</button>}
+                        {isAuthor && <button type="button" disabled={busy} onClick={() => setComposer({ mode: "edit", comment })} className="inline-flex min-h-[40px] items-center gap-1 text-[14px] font-semibold text-[#65554d] transition hover:text-[#9B4A3E] disabled:opacity-50"><Pencil className="h-3 w-3" /> Edit</button>}
+                        {canDelete && <button type="button" disabled={busy} onClick={() => remove(comment)} className="inline-flex min-h-[40px] items-center gap-1 text-[14px] font-semibold text-[#65554d] transition hover:text-red-700 disabled:opacity-50"><Trash2 className="h-3 w-3" /> Delete</button>}
+                    </div>
+                    {composer?.mode === "reply" && composer.comment._id === comment._id && (
+                        <Composer key={`reply-${comment._id}`} placeholder={`Reply to ${authorName(comment)}`} submitLabel="Reply" busy={busy} onCancel={() => setComposer(null)} onSubmit={(text) => submit(text, comment._id)} />
+                    )}
+                </>
+            )}
         </div>
     </div>
 );

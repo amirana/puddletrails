@@ -1,6 +1,13 @@
 import * as tripService from "../trip/trip.service.js";
 import ApiResponse from "../../common/utils/api-response.js";
 
+import { importTrip } from "./import-trip.service.js";
+
+export const importGuestTrip = async (req, res) => {
+    const trip = await importTrip(req.body, req.user.id);
+    ApiResponse.created(res, "Guest trip saved", trip);
+};
+
 const createTrip = async (req, res) => {
     const trip = await tripService.createTrip(req.body, req.user.id);
 

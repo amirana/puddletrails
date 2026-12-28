@@ -11,6 +11,7 @@ const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword.jsx"));
 const ResetPassword = lazy(() => import("./pages/auth/ResetPassword.jsx"));
 const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
 const CreateTrip = lazy(() => import("./pages/trip/CreateTrip.jsx"));
+const GuestTrip = lazy(() => import("./pages/trip/GuestTrip.jsx"));
 const TripDetails = lazy(() => import("./pages/trip/TripDetails.jsx"));
 const Invitation = lazy(() => import("./pages/trip/Invitation.jsx"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.jsx"));
@@ -21,6 +22,7 @@ function App() {
         <Suspense fallback={<div className="min-h-screen bg-[#FFFCF7]" role="status" aria-label="Loading page" />}>
         <Routes>
             <Route path="/" element={<LandingPage />}></Route>
+            <Route path="/guest" element={<GuestTrip />} />
             <Route path="/signup" element={<Signup />}></Route>
             <Route
                 path="/verify-email/:token"

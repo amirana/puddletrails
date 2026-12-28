@@ -12,7 +12,7 @@ const getActivitiesForDay = async (tripId, dayId) => {
         .sort({ order: 1, createdAt: 1 });
 };
 
-const validateTimeRange = (startTime, endTime) => {
+export const validateTimeRange = (startTime, endTime) => {
     if (!startTime || !endTime) {
         throw ApiError.badRequest("Start time and end time are required");
     }

@@ -47,6 +47,7 @@ const userSchema = new mongoose.Schema(
             trim: true,
             maxlength: 100,
         },
+        verifiedGuestId: String,
         isVerified: {
             type: Boolean,
             default: false,

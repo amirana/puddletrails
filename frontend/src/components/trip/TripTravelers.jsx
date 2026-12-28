@@ -82,7 +82,7 @@ const TripTravelers = ({ tripId, session, travelers, setTravelers, canManage, on
                 </form>
             )}
             {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-            <div className="divide-y divide-[#EEE7DF]">
+            <div className="divide-y divide-[#eee7df] rounded-[22px] border border-[#eae2d9] bg-white px-5 phone:px-3">
                 {children}
                 {travelers.map((traveler) => (
                     <div key={traveler._id} className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between">

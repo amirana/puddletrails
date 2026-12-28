@@ -41,7 +41,11 @@ import {
     requireRole,
 } from "../../common/middleware/trip-permission.middleware.js";
 
+import ImportTripDto from "./dto/import-trip.dto.js";
+
 const tripRoute = Router();
+
+tripRoute.post("/import", authenticate, validate(ImportTripDto), tripController.importGuestTrip);
 
 tripRoute.get(
     "/:tripId/reservations",

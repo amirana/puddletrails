@@ -1,6 +1,6 @@
 import TripSectionHeading from "./TripSectionHeading.jsx";
 import { useCallback, useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { buttonStyles } from "../ui/buttonStyles.js";
 import { tripField, tripFormCancel } from "./tripFormStyles.js";
 import { CircleDollarSign, Pencil, Plus, Trash2, Wallet, X } from "lucide-react";
@@ -59,7 +59,7 @@ const BudgetSettingsForm = ({ budget, onSave, onCancel, error, busy }) => {
     const {
         register,
         handleSubmit,
-        watch,
+        control,
         formState: { errors, isSubmitting },
     } = useForm({
         defaultValues: {
@@ -67,7 +67,7 @@ const BudgetSettingsForm = ({ budget, onSave, onCancel, error, busy }) => {
             currency: budget?.currency || "",
         },
     });
-    const selectedCurrency = watch("currency");
+    const selectedCurrency = useWatch({ control, name: "currency" });
     const currencyLocked = Boolean(budget?.currency);
     const scale = currencyScale(currencyLocked ? budget.currency : selectedCurrency);
     const amountStep = scale === 0 ? "1" : "0.01";
@@ -245,11 +245,7 @@ const TripBudget = ({ tripId, session, canEdit }) => {
 
     return (
         <section className="space-y-4">
-            <TripSectionHeading
-                label="Trip money"
-                title="Budget"
-                description="Keep shared trip costs visible as they add up."
-            >
+            <TripSectionHeading title="Budget">
                 {budget?.currency && canEdit && !editingBudget && (
                     <button type="button" onClick={() => { setFormError(""); setEditingBudget(true); }} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#EAE2D9] bg-white px-4 text-sm font-semibold text-[#51443E] transition hover:bg-[#FFF4E3]">
                         <Pencil className="h-3.5 w-3.5" /> Edit budget
@@ -370,9 +366,9 @@ const TripBudget = ({ tripId, session, canEdit }) => {
 };
 
 const SummaryCard = ({ label, amount, currency, icon, accent = "coral", negative = false }) => (
-    <div className={`rounded-2xl px-4 py-3 ${accent === "yellow" ? "bg-[#FFF4D0]" : accent === "green" ? "bg-[#EDF3E8]" : "bg-[#FFF0E8]"}`}>
+    <div className={`min-w-0 rounded-[22px] px-5 py-4 ${accent === "yellow" ? "bg-[#fff0c7]" : accent === "green" ? "bg-[#e5efd9]" : "bg-[#ffe3d8]"}`}>
         <div className="flex items-center gap-2 text-xs font-medium text-[#786A62]"><span className={`flex h-7 w-7 items-center justify-center rounded-full ${accent === "yellow" ? "bg-[#FFD34E] text-[#51443E]" : accent === "green" ? "bg-[#7D9869] text-white" : "bg-[#FFE4D8] text-[#C94F46]"}`}>{icon}</span>{label}</div>
-        <p className={`mt-2 text-xl font-extrabold tabular-nums ${negative ? "text-red-700" : "text-[#29201D]"}`}>
+        <p className={`mt-2 font-scoutie text-[clamp(23px,2vw,32px)] font-extrabold tabular-nums wrap-anywhere ${negative ? "text-red-700" : "text-[#29201D]"}`}>
             {formatMoney(amount, currency)}
         </p>
     </div>

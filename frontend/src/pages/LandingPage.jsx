@@ -37,7 +37,7 @@ function PlanLink({ compact = false }) {
             className={`group inline-flex items-center justify-center rounded-[99px] bg-trail-coral font-extrabold text-white
                 shadow-[0_4px_#bd4335] [&:hover]:bg-[#ce412f] motion-safe:[&:hover]:[transform:translateY(-2px)]
                 motion-reduce:transition-none ${size}`}
-            to={user ? "/dashboard" : "/signup"}
+            to={user ? "/dashboard" : compact ? "/signup" : "/guest"}
         >
             {user ? "My trips" : compact ? "Sign up" : "Start planning"}
             <ArrowRight className="motion-safe:group-hover:[transform:translateX(3px)]" size={19} aria-hidden="true" />
@@ -130,7 +130,7 @@ export default function LandingPage() {
                             </span>
                         </h1>
                         <p className="mt-[36px] mb-[30px] max-w-[465px] text-[clamp(17px,1.46vw,20px)] text-[#624e44] stacked:mx-auto stacked:mt-[26px] stacked:mb-[22px]">
-                            Plan a trip with friends in one shared space. Build your itinerary, keep track of bookings and manage your budget together.
+                            Build your itinerary, track bookings and plan your budget. Start without an account and sign up when you’re ready to invite friends.
                         </p>
                         <div className="flex items-center gap-[30px] text-[17px] font-bold nav-compact:gap-[18px] nav-compact:text-[15px]
                             stacked:justify-center tiny:gap-[8px] tiny:text-[13px] tiny:[&>a]:gap-[6px]">

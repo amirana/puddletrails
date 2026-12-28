@@ -1,4 +1,4 @@
-import { lazy, Suspense, useContext, useEffect, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
     ArrowLeft,
@@ -7,16 +7,17 @@ import {
     Mail,
     MapPin,
     Pencil,
-    Plane,
     Plus,
     ReceiptText,
-    UserRound,
     Users,
     X,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import AuthContext from "../../context/AuthContext.jsx";
-import AppHeader from "../../components/layout/AppHeader.jsx";
+import coast from "../../assets/illustration1.webp";
+import BrandLink from "../../components/layout/BrandLink.jsx";
+import { buttonStyles } from "../../components/ui/buttonStyles.js";
+import { AccountControls } from "../../components/layout/AppHeader.jsx";
 import Footer from "../../components/layout/Footer.jsx";
 import TripSectionHeading from "../../components/trip/TripSectionHeading.jsx";
 import TripTravelers from "../../components/trip/TripTravelers.jsx";
@@ -44,45 +45,26 @@ const TripReservations = lazy(
 );
 
 const tripTabs = [
-    {
-        id: "itinerary",
-        label: "Itinerary",
-        icon: CalendarDays,
-    },
-    {
-        id: "details",
-        label: "Trip details",
-        icon: Pencil,
-    },
-    {
-        id: "budget",
-        label: "Budget",
-        icon: ReceiptText,
-    },
-    {
-        id: "checklists",
-        label: "Checklists",
-        icon: ClipboardList,
-    },
-    {
-        id: "reservations",
-        label: "Bookings",
-        icon: MapPin,
-    },
-    {
-        id: "people",
-        label: "People",
-        icon: Users,
-    },
+    { id: "itinerary", label: "Itinerary", icon: CalendarDays },
+    { id: "details", label: "Trip details", icon: Pencil },
+    { id: "budget", label: "Budget", icon: ReceiptText },
+    { id: "checklists", label: "Checklists", icon: ClipboardList },
+    { id: "reservations", label: "Bookings", icon: MapPin },
+    { id: "people", label: "People", icon: Users },
 ];
-const tripTabIconTones = {
-    itinerary: "text-[#7D9869]",
-    details: "text-[#E9573F]",
-    budget: "text-[#D49A27]",
-    checklists: "text-[#6F8D62]",
-    reservations: "text-[#C94F46]",
-    people: "text-[#78966D]",
-};
+
+function travelerName(member) {
+    return member.name || [member.user?.firstName, member.user?.lastName].filter(Boolean).join(" ")
+        || member.user?.email || "Traveler";
+}
+
+function TravelerAvatar({ member }) {
+    const name = travelerName(member);
+    const style = "grid size-[36px] shrink-0 place-items-center rounded-full border-2 border-white bg-[#ffe1d6] object-cover text-[12px] font-bold text-[#943528]";
+    if (member.user?.avatar) return <img className={style} src={member.user.avatar} alt={name} title={name} />;
+    const initials = name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join("");
+    return <span className={style} title={name} aria-label={name}>{initials}</span>;
+}
 
 const formatDate = (date) =>
     date
@@ -93,9 +75,10 @@ const formatDate = (date) =>
           })
         : "Date TBD";
 
-const TripDetails = () => {
-    const { tripId } = useParams();
-    const { session, user } = useContext(AuthContext);
+const TripDetails = ({ guest, onDiscard }) => {
+    const { tripId = "guest" } = useParams();
+    const { session: accountSession, user } = useContext(AuthContext);
+    const session = guest || accountSession;
     const navigate = useNavigate();
     const {
         register,
@@ -118,6 +101,7 @@ const TripDetails = () => {
     });
     const [memberBusyId, setMemberBusyId] = useState("");
     const [memberError, setMemberError] = useState("");
+    const inviteRef = useRef(null);
     const [inviteDialog, setInviteDialog] = useState(null);
     const [activeTab, setActiveTab] = useState("itinerary");
     const [visitedTabs, setVisitedTabs] = useState(["itinerary"]);
@@ -128,7 +112,16 @@ const TripDetails = () => {
         ? { ...current, travelers: update(current.travelers ?? []) }
         : current);
 
+    useLayoutEffect(() => {
+        if (!inviteDialog) return;
+        const dialog = inviteRef.current;
+        dialog.showModal();
+        dialog.querySelector("input").focus();
+        return () => dialog.close();
+    }, [inviteDialog]);
+
     const openInvite = (traveler = null) => {
+        if (guest) return navigate("/signup");
         reset({ email: "", role: "viewer" });
         setInviteState({ busy: false, message: "", error: "" });
         setInviteDialog({ traveler });
@@ -285,553 +278,181 @@ const TripDetails = () => {
         }
     };
 
-    return (
-        <div className="flex min-h-screen flex-col bg-[#FFFCF7] text-[#29201D]">
-            <AppHeader compact />
-            <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 font-copy sm:px-8 sm:py-5">
-                {loading ? (
-                    <div
-                        className="h-[70vh] animate-pulse rounded-3xl border border-[#EAE2D9] bg-white"
-                        aria-label="Loading trip"
-                    />
-                ) : pageError ? (
-                    <div
-                        className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700"
-                        role="alert"
-                    >
-                        {pageError}
-                    </div>
-                ) : trip ? (
-                    <div className="space-y-4">
-                        <div className="flex min-h-9 flex-wrap items-center gap-3">
-                            <Link
-                                to="/dashboard"
-                                className="inline-flex min-h-9 items-center gap-2 rounded-full px-2.5 text-sm font-semibold text-[#65554D] transition hover:bg-[#FFF0DF] hover:text-[#29201D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9573F]"
-                            >
-                                <ArrowLeft
-                                    className="h-4 w-4"
-                                    aria-hidden="true"
-                                />{" "}
-                                All trips
-                            </Link>
-                        </div>
+    const canEdit = trip?.role === "owner" || trip?.role === "editor";
+    const owner = trip?.role === "owner";
 
-                        <section
-                            className="grid min-w-0 grid-cols-[36px_minmax(0,1fr)] items-start gap-x-4 border-b border-[#EEE7DF] px-1 pb-4 pt-1 sm:grid-cols-[36px_minmax(0,1fr)_auto]"
-                            aria-label="Trip overview"
-                        >
-                            <span
-                                aria-hidden="true"
-                                className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFD34E] text-[#29201D]"
-                            >
-                                <Plane className="h-4 w-4 -rotate-12" />
-                            </span>
-                            <div className="min-w-0">
-                                <h1 className="m-0 truncate text-xl leading-tight font-extrabold sm:text-2xl">
+    function moveTab(event, index) {
+        const count = tripTabs.length;
+        const target = {
+            ArrowLeft: (index + count - 1) % count,
+            ArrowRight: (index + 1) % count,
+            Home: 0,
+            End: count - 1,
+        }[event.key];
+        if (target === undefined) return;
+        event.preventDefault();
+        selectTab(tripTabs[target].id);
+        event.currentTarget.parentElement.children[target].focus();
+    }
+
+    const panels = trip && {
+        itinerary: (
+            <TripItinerary tripId={tripId} session={session} user={user} role={trip.role} canEdit={canEdit}
+                days={tripDays} setDays={setTripDays} loading={daysLoading} error={daysError}
+                destination={trip.destination} active={activeTab === "itinerary"} />
+        ),
+        details: <EditTripForm session={session} trip={trip} setTrip={setTrip} days={tripDays} />,
+        budget: <TripBudget tripId={tripId} session={session} canEdit={canEdit} />,
+        checklists: <TripChecklists tripId={tripId} session={session} role={trip.role} />,
+        reservations: <TripReservations tripId={tripId} session={session} role={trip.role} days={tripDays} setDays={setTripDays} />,
+        people: (
+            <section className="space-y-5">
+                <TripSectionHeading title="People" />
+                <TripTravelers tripId={tripId} session={session} travelers={travelers} setTravelers={setTravelers}
+                    canManage={owner} onInvite={openInvite}>
+                    {trip.members?.map(member => {
+                        const name = travelerName(member);
+                        const busy = memberBusyId === member._id;
+                        return (
+                            <div key={member._id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <TravelerAvatar member={member} />
+                                    <div className="min-w-0">
+                                        <p className="truncate text-[16px] font-bold">
+                                            {name}{member.user?._id === user?._id && <span className="font-normal text-[#786a62]"> (you)</span>}
+                                        </p>
+                                        {member.user?.email && (
+                                            <p className="flex items-center gap-1 text-[14px] text-[#65554d]">
+                                                <Mail size={15} className="shrink-0" aria-hidden="true" />
+                                                <span className="truncate">{member.user.email}</span>
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                                {owner && member.role !== "owner" ? (
+                                    <div className="flex items-center gap-2">
+                                        <select aria-label={`Role for ${name}`} value={member.role} disabled={busy}
+                                            onChange={event => handleRoleChange(member._id, event.target.value)}
+                                            className="min-h-[44px] rounded-xl border border-[#dfd1c2] bg-white px-3 text-[16px] focus:border-trail-coral focus:outline-none">
+                                            <option value="editor">Editor</option>
+                                            <option value="viewer">Viewer</option>
+                                        </select>
+                                        <button type="button" onClick={() => handleRemoveMember(member)} disabled={busy}
+                                            className="min-h-[44px] rounded-full px-3 text-[14px] font-bold text-[#a33128] hover:bg-[#fff0ed] disabled:opacity-50">
+                                            Remove
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <span className="w-fit rounded-full bg-[#fff0df] px-3 py-1 text-[13px] font-bold text-[#65554d] capitalize">
+                                        {member.role}
+                                    </span>
+                                )}
+                            </div>
+                        );
+                    })}
+                </TripTravelers>
+            </section>
+        ),
+    };
+
+    return (
+        <div className="flex min-h-svh flex-col bg-[#fffbf2] font-copy text-[16px] leading-[1.5] text-[#342019]">
+            <header className="pt-wrap flex h-[90px] items-center justify-between stacked:h-[80px]">
+                <BrandLink to={guest ? "/" : "/dashboard"} />
+                {guest ? <Link to="/signup" className={buttonStyles({ size: "compact" })}>Save to account</Link> : <AccountControls />}
+            </header>
+            <main className="pt-wrap flex-1 pb-[68px]">
+                {guest ? (
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-[#fff0df] px-4 py-2 text-[14px]">
+                        <p><strong>Guest trip</strong> · Saved only in this browser. Clearing site data will erase it.</p>
+                        <div className="flex flex-wrap items-center gap-4 font-bold text-[#943528]">
+                            <Link className="py-3 hover:underline" to="/signup">Sign up for unlimited trips</Link>
+                            <button type="button" className="py-3 hover:underline" onClick={onDiscard}>Delete trip</button>
+                        </div>
+                    </div>
+                ) : <Link to="/dashboard" className="group mb-2 inline-flex min-h-[44px] items-center gap-2 text-[15px] font-bold hover:text-[#b73a2a]">
+                    <ArrowLeft size={18} aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:-translate-x-1" />
+                    All trips
+                </Link>}
+                {loading ? (
+                    <div role="status" aria-label="Loading trip" className="h-[220px] rounded-[26px] bg-[#fff0df] motion-safe:animate-pulse" />
+                ) : pageError ? (
+                    <p role="alert" className="rounded-2xl bg-[#ffe4d8] p-5 text-[#943528]">{pageError}</p>
+                ) : trip && (
+                    <>
+                        <section aria-label="Trip overview" className="relative overflow-hidden rounded-[26px] bg-[#ffedce] phone:rounded-[20px]">
+                            <img className="absolute inset-y-0 right-0 h-full w-[36%] object-cover object-[center_62%] [clip-path:ellipse(99%_135%_at_100%_50%)] stacked:hidden"
+                                src={coast} alt="" />
+                            <div className="w-[64%] p-[clamp(24px,2.6vw,36px)] stacked:w-full phone:p-[18px]">
+                                <h1 className="m-0 font-scoutie text-[clamp(30px,3.2vw,46px)] leading-[1.1] font-extrabold tracking-[-.006em] wrap-anywhere">
                                     {trip.title || "Your trip"}
                                 </h1>
-                                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium leading-5 text-[#65554D]">
-                                    <span className="inline-flex items-center gap-1">
-                                        <MapPin className="h-3.5 w-3.5 text-[#E9573F]" />
-                                        {trip.destination ||
-                                            "Destination to be decided"}
+                                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[15px] font-medium text-[#584137] phone:text-[14px]">
+                                    <span className="inline-flex items-center gap-2 wrap-anywhere">
+                                        <MapPin size={17} aria-hidden="true" className="shrink-0" />{trip.destination || "Destination to be decided"}
                                     </span>
-                                    <span className="inline-flex items-center gap-1">
-                                        <CalendarDays className="h-3.5 w-3.5 text-[#E9573F]" />
-                                        {formatDate(trip.startDate)} –{" "}
-                                        {formatDate(trip.endDate)}
+                                    <span className="inline-flex items-center gap-2">
+                                        <CalendarDays size={17} aria-hidden="true" className="shrink-0" />
+                                        {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
                                     </span>
                                 </div>
-                            </div>
-                            <div className="col-span-2 mt-2 flex items-center gap-2.5 sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:self-start">
-                                <div
-                                    className="flex -space-x-2"
-                                    aria-label={`${travelerCount} trip travelers`}
-                                >
-                                    {[...(trip.members ?? []), ...travelers]
-                                        .slice(0, 4)
-                                        .map((member) => {
-                                            const name =
-                                                member.name || [
-                                                    member.user?.firstName,
-                                                    member.user?.lastName,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(" ") ||
-                                                member.user?.email ||
-                                                "Traveler";
-                                            const initials = name
-                                                .split(/[\s._-]+/)
-                                                .filter(Boolean)
-                                                .slice(0, 2)
-                                                .map((part) =>
-                                                    part[0].toUpperCase(),
-                                                )
-                                                .join("");
-                                            return member.user?.avatar ? (
-                                                <img
-                                                    key={member._id}
-                                                    src={member.user.avatar}
-                                                    alt={name}
-                                                    title={name}
-                                                    className="h-8 w-8 rounded-full border-2 border-[#FFFCF7] object-cover"
-                                                />
-                                            ) : (
-                                                <span
-                                                    key={member._id}
-                                                    title={name}
-                                                    aria-label={name}
-                                                    className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#FFFCF7] bg-[#FFE4D8] text-[10px] font-bold text-[#9B4A3E]"
-                                                >
-                                                    {initials}
-                                                </span>
-                                            );
-                                        })}
+                                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 phone:gap-x-2">
+                                    <button type="button" onClick={() => selectTab("people")} className="flex min-h-[44px] items-center gap-2 rounded-full text-[14px] font-bold hover:underline">
+                                        <span className="flex -space-x-[9px] empty:hidden phone:[&>*]:size-[30px] tiny:[&>*:nth-child(n+3)]:hidden" aria-hidden="true">
+                                            {[...(trip.members ?? []), ...travelers].slice(0, 4).map(member => (
+                                                <TravelerAvatar key={member._id} member={member} />
+                                            ))}
+                                        </span>
+                                        {travelerCount} {travelerCount === 1 ? "traveler" : "travelers"}
+                                    </button>
+                                    {owner ? (
+                                        <button type="button" onClick={() => openInvite()} aria-label="Invite travelers"
+                                            className={buttonStyles({ size: "compact", className: "min-h-[44px]" })}>
+                                            <Plus size={17} aria-hidden="true" /> Invite
+                                        </button>
+                                    ) : (
+                                        <button type="button" onClick={handleLeaveTrip} disabled={memberBusyId === "me"}
+                                            className="min-h-[44px] rounded-full bg-white/80 px-4 text-[14px] font-bold text-[#943528] hover:bg-white">
+                                            {memberBusyId === "me" ? "Leaving…" : "Leave trip"}
+                                        </button>
+                                    )}
                                 </div>
-                                {trip.role === "owner" && (
-                                    <button
-                                        type="button"
-                                        onClick={() => openInvite()}
-                                        aria-label="Invite travelers"
-                                        title="Invite travelers"
-                                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE2D9] bg-white text-[#9B4A3E] transition hover:border-[#F1D7C0] hover:bg-[#FFF4E3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9573F]"
-                                    >
-                                        <Plus
-                                            className="h-4 w-4"
-                                            aria-hidden="true"
-                                        />
-                                    </button>
-                                )}
-                                <span className="text-sm font-medium text-[#786A62]">
-                                    {travelerCount}{" "}
-                                    {travelerCount === 1
-                                        ? "traveler"
-                                        : "travelers"}
-                                </span>
-                                {trip.role !== "owner" && (
-                                    <button
-                                        type="button"
-                                        onClick={handleLeaveTrip}
-                                        disabled={memberBusyId === "me"}
-                                        className="rounded-full border border-[#EAE2D9] px-3 py-2 text-xs font-semibold text-[#65554D] transition hover:bg-white disabled:opacity-60"
-                                    >
-                                        {memberBusyId === "me"
-                                            ? "Leaving…"
-                                            : "Leave trip"}
-                                    </button>
-                                )}
                             </div>
                         </section>
-
-                        <div className="grid min-w-0 gap-4 lg:grid-cols-[190px_minmax(0,1fr)] lg:items-start lg:gap-6">
-                            <nav
-                                role="tablist"
-                                aria-label="Trip sections"
-                                aria-orientation="horizontal"
-                                className="flex gap-1.5 overflow-x-auto rounded-2xl bg-[#F7F1E9] p-1 lg:sticky lg:top-4 lg:grid lg:gap-1 lg:rounded-3xl lg:border lg:border-[#EEE7DF] lg:bg-white lg:p-3"
-                            >
-                                <p className="hidden px-2 pb-1 pt-1 font-label text-xs font-bold uppercase tracking-[0.12em] text-[#9B4A3E] lg:block">
-                                    Trip workspace
-                                </p>
-                                {tripTabs.map(({ id, label, icon: Icon }) => (
-                                    <button
-                                        key={id}
-                                        id={`trip-tab-${id}`}
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={activeTab === id}
-                                        aria-controls={`trip-panel-${id}`}
-                                        tabIndex={activeTab === id ? 0 : -1}
-                                        onClick={() => selectTab(id)}
-                                        onKeyDown={(event) => {
-                                            if (
-                                                [
-                                                    "ArrowRight",
-                                                    "ArrowLeft",
-                                                ].includes(event.key)
-                                            ) {
-                                                event.preventDefault();
-                                                const direction =
-                                                    event.key === "ArrowRight"
-                                                        ? 1
-                                                        : -1;
-                                                const currentIndex =
-                                                    tripTabs.findIndex(
-                                                        (tab) => tab.id === id,
-                                                    );
-                                                const next =
-                                                    tripTabs[
-                                                        (currentIndex +
-                                                            direction +
-                                                            tripTabs.length) %
-                                                            tripTabs.length
-                                                    ];
-                                                selectTab(next.id);
-                                                document
-                                                    .getElementById(
-                                                        `trip-tab-${next.id}`,
-                                                    )
-                                                    ?.focus();
-                                            }
-                                        }}
-                                        className={`inline-flex min-h-10 w-max shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition lg:w-full lg:justify-start ${activeTab === id ? "bg-white text-[#9B4A3E] shadow-sm lg:bg-[#FFF0DF] lg:shadow-none" : "text-[#786A62] hover:bg-white/70 hover:text-[#29201D] lg:hover:bg-[#FFF8F0]"}`}
-                                    >
-                                        <Icon
-                                            className={`h-4 w-4 ${activeTab === id ? "text-[#E9573F]" : tripTabIconTones[id]}`}
-                                            aria-hidden="true"
-                                        />
-                                        <span>{label}</span>
-                                    </button>
-                                ))}
-                            </nav>
-
-                            <section className="min-w-0 px-1 py-1 sm:px-2 lg:px-0">
-                                <div className="min-w-0">
-                                    <div
-                                        id="trip-panel-itinerary"
-                                        role="tabpanel"
-                                        aria-labelledby="trip-tab-itinerary"
-                                        tabIndex={0}
-                                        hidden={activeTab !== "itinerary"}
-                                    >
-                                        {visitedTabs.includes("itinerary") && (
-                                            <Suspense
-                                                fallback={
-                                                    <div
-                                                        className="min-h-32"
-                                                        role="status"
-                                                        aria-label="Loading itinerary"
-                                                    />
-                                                }
-                                            >
-                                                <TripItinerary
-                                                    tripId={tripId}
-                                                    session={session}
-                                                    user={user}
-                                                    role={trip.role}
-                                                    canEdit={
-                                                        trip.role === "owner" ||
-                                                        trip.role === "editor"
-                                                    }
-                                                    days={tripDays}
-                                                    setDays={setTripDays}
-                                                    loading={daysLoading}
-                                                    error={daysError}
-                                                    destination={
-                                                        trip.destination
-                                                    }
-                                                    active={
-                                                        activeTab ===
-                                                        "itinerary"
-                                                    }
-                                                />
-                                            </Suspense>
-                                        )}
-                                    </div>
-                                    <div
-                                        id="trip-panel-details"
-                                        role="tabpanel"
-                                        aria-labelledby="trip-tab-details"
-                                        tabIndex={0}
-                                        hidden={activeTab !== "details"}
-                                    >
-                                        {visitedTabs.includes("details") && (
-                                            <Suspense
-                                                fallback={
-                                                    <div
-                                                        className="min-h-32"
-                                                        role="status"
-                                                        aria-label="Loading trip details"
-                                                    />
-                                                }
-                                            >
-                                                <EditTripForm
-                                                    trip={trip}
-                                                    setTrip={setTrip}
-                                                    days={tripDays}
-                                                />
-                                            </Suspense>
-                                        )}
-                                    </div>
-                                    <div
-                                        id="trip-panel-budget"
-                                        role="tabpanel"
-                                        aria-labelledby="trip-tab-budget"
-                                        tabIndex={0}
-                                        hidden={activeTab !== "budget"}
-                                    >
-                                        {visitedTabs.includes("budget") && (
-                                            <Suspense
-                                                fallback={
-                                                    <div
-                                                        className="min-h-32"
-                                                        role="status"
-                                                        aria-label="Loading budget"
-                                                    />
-                                                }
-                                            >
-                                                <TripBudget
-                                                    tripId={tripId}
-                                                    session={session}
-                                                    canEdit={
-                                                        trip.role === "owner" ||
-                                                        trip.role === "editor"
-                                                    }
-                                                />
-                                            </Suspense>
-                                        )}
-                                    </div>
-                                    <div
-                                        id="trip-panel-checklists"
-                                        role="tabpanel"
-                                        aria-labelledby="trip-tab-checklists"
-                                        tabIndex={0}
-                                        hidden={activeTab !== "checklists"}
-                                    >
-                                        {visitedTabs.includes("checklists") && (
-                                            <Suspense
-                                                fallback={
-                                                    <div
-                                                        className="min-h-32"
-                                                        role="status"
-                                                        aria-label="Loading checklists"
-                                                    />
-                                                }
-                                            >
-                                                <TripChecklists
-                                                    tripId={tripId}
-                                                    session={session}
-                                                    role={trip.role}
-                                                />
-                                            </Suspense>
-                                        )}
-                                    </div>
-                                    <div
-                                        id="trip-panel-reservations"
-                                        role="tabpanel"
-                                        aria-labelledby="trip-tab-reservations"
-                                        tabIndex={0}
-                                        hidden={activeTab !== "reservations"}
-                                    >
-                                        {visitedTabs.includes(
-                                            "reservations",
-                                        ) && (
-                                            <Suspense
-                                                fallback={
-                                                    <div
-                                                        className="min-h-32"
-                                                        role="status"
-                                                        aria-label="Loading bookings"
-                                                    />
-                                                }
-                                            >
-                                                <TripReservations
-                                                    tripId={tripId}
-                                                    session={session}
-                                                    role={trip.role}
-                                                    days={tripDays}
-                                                    setDays={setTripDays}
-                                                />
-                                            </Suspense>
-                                        )}
-                                    </div>
-                                    <div
-                                        id="trip-panel-people"
-                                        role="tabpanel"
-                                        aria-labelledby="trip-tab-people"
-                                        tabIndex={0}
-                                        hidden={activeTab !== "people"}
-                                    >
-                                        {visitedTabs.includes("people") && (
-                                            <section className="space-y-4">
-                                                <TripSectionHeading
-                                                    label="Trip group"
-                                                    title="Travelers"
-                                                    description="See who’s going and who has access to the trip plan."
-                                                >
-                                                    <span className="inline-flex items-center gap-2 rounded-full bg-[#FFF4E3] px-3 py-1.5 text-sm font-semibold text-[#51443E]">
-                                                        <Users className="h-4 w-4" />{" "}
-                                                        {travelerCount}
-                                                    </span>
-                                                </TripSectionHeading>
-                                                {memberError && (
-                                                    <p
-                                                        className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
-                                                        role="alert"
-                                                    >
-                                                        {memberError}
-                                                    </p>
-                                                )}
-                                                <TripTravelers
-                                                    tripId={tripId}
-                                                    session={session}
-                                                    travelers={travelers}
-                                                    setTravelers={setTravelers}
-                                                    canManage={trip.role === "owner"}
-                                                    onInvite={openInvite}
-                                                >
-                                                    {(trip.members || []).map(
-                                                        (member) => {
-                                                            const memberUser =
-                                                                member.user ||
-                                                                {};
-                                                            const isCurrentUser =
-                                                                memberUser._id ===
-                                                                user?._id;
-                                                            const displayName =
-                                                                [
-                                                                    memberUser.firstName,
-                                                                    memberUser.lastName,
-                                                                ]
-                                                                    .filter(
-                                                                        Boolean,
-                                                                    )
-                                                                    .join(
-                                                                        " ",
-                                                                    ) ||
-                                                                memberUser.email ||
-                                                                "Trip member";
-                                                            return (
-                                                                <div
-                                                                    key={
-                                                                        member._id
-                                                                    }
-                                                                    className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between"
-                                                                >
-                                                                    <div className="flex min-w-0 items-center gap-2.5">
-                                                                        {memberUser.avatar ? (
-                                                                            <img
-                                                                                src={
-                                                                                    memberUser.avatar
-                                                                                }
-                                                                                alt=""
-                                                                                className="h-9 w-9 rounded-full object-cover"
-                                                                            />
-                                                                        ) : (
-                                                                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFE4D8] text-[#C94F46]">
-                                                                                <UserRound className="h-4 w-4" />
-                                                                            </span>
-                                                                        )}
-                                                                        <div className="min-w-0">
-                                                                            <p className="truncate text-sm font-semibold text-[#29201D]">
-                                                                                {
-                                                                                    displayName
-                                                                                }
-                                                                                {isCurrentUser ? (
-                                                                                    <span className="ml-2 font-normal text-[#786A62]">
-                                                                                        (you)
-                                                                                    </span>
-                                                                                ) : null}
-                                                                            </p>
-                                                                            {memberUser.email && (
-                                                                                <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-[#786A62]">
-                                                                                    <Mail className="h-3.5 w-3.5" />
-                                                                                    {
-                                                                                        memberUser.email
-                                                                                    }
-                                                                                </p>
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-                                                                    <div className="flex items-center gap-2 sm:justify-end">
-                                                                        {trip.role ===
-                                                                            "owner" &&
-                                                                        member.role !==
-                                                                            "owner" ? (
-                                                                            <>
-                                                                                <label
-                                                                                    className="sr-only"
-                                                                                    htmlFor={`role-${member._id}`}
-                                                                                >
-                                                                                    Role
-                                                                                    for{" "}
-                                                                                    {
-                                                                                        displayName
-                                                                                    }
-                                                                                </label>
-                                                                                <select
-                                                                                    id={`role-${member._id}`}
-                                                                                    value={
-                                                                                        member.role
-                                                                                    }
-                                                                                    disabled={
-                                                                                        memberBusyId ===
-                                                                                        member._id
-                                                                                    }
-                                                                                    onChange={(
-                                                                                        event,
-                                                                                    ) =>
-                                                                                        handleRoleChange(
-                                                                                            member._id,
-                                                                                            event
-                                                                                                .target
-                                                                                                .value,
-                                                                                        )
-                                                                                    }
-                                                                                    className="rounded-lg border border-[#EAE2D9] bg-white px-3 py-2 text-sm capitalize text-[#51443E] focus:border-[#E9573F] focus:outline-none focus:ring-2 focus:ring-[#FFE4D8] disabled:opacity-60"
-                                                                                >
-                                                                                    <option value="editor">
-                                                                                        Editor
-                                                                                    </option>
-                                                                                    <option value="viewer">
-                                                                                        Viewer
-                                                                                    </option>
-                                                                                </select>
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={() =>
-                                                                                        handleRemoveMember(
-                                                                                            member,
-                                                                                        )
-                                                                                    }
-                                                                                    disabled={
-                                                                                        memberBusyId ===
-                                                                                        member._id
-                                                                                    }
-                                                                                    className="rounded-lg px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
-                                                                                >
-                                                                                    Remove
-                                                                                </button>
-                                                                            </>
-                                                                        ) : (
-                                                                            <span className="rounded-full bg-[#FFF4E3] px-3 py-1.5 text-xs font-semibold capitalize text-[#65554D]">
-                                                                                {
-                                                                                    member.role
-                                                                                }
-                                                                            </span>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            );
-                                                        },
-                                                    )}
-                                                </TripTravelers>
-                                            </section>
-                                        )}
-                                    </div>
-                                </div>
-                            </section>
-                        </div>
-                    </div>
-                ) : null}
+                        {memberError && <p className="mt-4 rounded-xl bg-[#fff0ed] p-3 text-[#a33128]" role="alert">{memberError}</p>}
+                        <nav role="tablist" aria-label="Trip sections"
+                            className="my-[26px] grid grid-cols-6 gap-1 rounded-[20px] bg-[#f5ecdf] p-[5px] stacked:grid-cols-3 phone:my-[18px]">
+                            {tripTabs.map(({ id, label, icon: Icon }, index) => (
+                                <button key={id} id={`trip-tab-${id}`} type="button" role="tab"
+                                    aria-selected={activeTab === id} aria-controls={`trip-panel-${id}`} tabIndex={activeTab === id ? 0 : -1}
+                                    onClick={() => selectTab(id)} onKeyDown={event => moveTab(event, index)}
+                                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[15px] text-[15px] font-bold text-[#65554d]
+                                        hover:bg-white/70 aria-selected:bg-white aria-selected:text-[#b73a2a] aria-selected:shadow-sm motion-safe:transition
+                                        nav-compact:gap-1 nav-compact:text-[14px] phone:min-h-[56px] phone:flex-col phone:text-[13px]">
+                                    <Icon size={18} aria-hidden="true" />{label}
+                                </button>
+                            ))}
+                        </nav>
+                        {tripTabs.map(({ id, label }) => (
+                            <div key={id} id={`trip-panel-${id}`} role="tabpanel" aria-labelledby={`trip-tab-${id}`}
+                                tabIndex={0} hidden={activeTab !== id} className="min-w-0 rounded-[24px] outline-offset-4">
+                                {visitedTabs.includes(id) && (
+                                    <Suspense fallback={<div role="status" aria-label={`Loading ${label}`} className="h-44 rounded-[24px] bg-[#fff0df] motion-safe:animate-pulse" />}>
+                                        {panels[id]}
+                                    </Suspense>
+                                )}
+                            </div>
+                        ))}
+                    </>
+                )}
             </main>
             {inviteDialog && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-[#29201D]/35 p-4 backdrop-blur-[2px]"
-                    onMouseDown={(event) => {
-                        if (event.target === event.currentTarget)
-                            closeInvite();
-                    }}
-                    onKeyDown={(event) => {
-                        if (event.key === "Escape") closeInvite();
-                    }}
-                >
-                    <section
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="invite-dialog-title"
-                        className="w-full max-w-md space-y-4 rounded-3xl border border-[#EAE2D9] bg-[#FFFCF7] p-5 font-copy shadow-[0_24px_80px_rgba(41,32,29,0.2)] sm:p-6"
-                    >
+                <dialog ref={inviteRef} aria-labelledby="invite-dialog-title"
+                    onCancel={event => { event.preventDefault(); closeInvite(); }}
+                    onMouseDown={event => { if (event.target === event.currentTarget) closeInvite(); }}
+                    className="m-auto max-h-[calc(100dvh-24px)] w-[min(480px,100%-24px)] max-w-none overflow-y-auto rounded-[26px]
+                        font-copy text-[#342019] shadow-xl backdrop:bg-[#342019]/45 backdrop:backdrop-blur-[3px]">
+                    <div className="space-y-4 bg-[#fffbf2] p-[28px] phone:p-[20px]">
                         <TripSectionHeading
                             label="Bring your crew"
                             title={inviteDialog.traveler ? `Invite ${inviteDialog.traveler.name}` : "Invite a traveler"}
@@ -843,7 +464,7 @@ const TripDetails = () => {
                                 onClick={closeInvite}
                                 disabled={inviteState.busy}
                                 aria-label="Close invite dialog"
-                                className="rounded-full p-2 text-[#786A62] transition hover:bg-[#F7F0E8] hover:text-[#29201D]"
+                                className="grid size-[44px] shrink-0 place-items-center rounded-full bg-[#fff0df] text-[#786A62] transition hover:bg-[#F7F0E8] hover:text-[#29201D]"
                             >
                                 <X className="h-5 w-5" />
                             </button>
@@ -871,8 +492,7 @@ const TripDetails = () => {
                             <label className="block text-sm font-semibold text-[#51443E]">
                                 Email address
                                 <input
-                                    autoFocus
-                                    type="email"
+                                        type="email"
                                     placeholder="name@example.com"
                                     {...register("email", {
                                         required: "Email is required",
@@ -901,7 +521,7 @@ const TripDetails = () => {
                                     <option value="editor">Editor</option>
                                 </select>
                             </label>
-                            <div className="flex justify-end gap-2 pt-1">
+                            <div className="flex flex-wrap justify-end gap-2 pt-1">
                                 <button
                                     type="button"
                                     onClick={closeInvite}
@@ -913,7 +533,7 @@ const TripDetails = () => {
                                 <button
                                     type="submit"
                                     disabled={inviteState.busy || Boolean(inviteDialog.traveler && inviteState.message)}
-                                    className="rounded-full bg-[#E9573F] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#CF4639] disabled:cursor-wait disabled:opacity-60"
+                                    className={buttonStyles()}
                                 >
                                     {inviteState.busy
                                         ? "Sending…"
@@ -921,8 +541,8 @@ const TripDetails = () => {
                                 </button>
                             </div>
                         </form>
-                    </section>
-                </div>
+                        </div>
+                </dialog>
             )}
             <Footer />
         </div>

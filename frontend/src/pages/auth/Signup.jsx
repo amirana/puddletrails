@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { getGuestTrip, linkGuestTrip, signupSnapshot } from "../../services/guestTrip.js";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { MailCheck } from "lucide-react";
 import { register as registerUser } from "../../services/authService.js";
@@ -10,10 +11,24 @@ const Signup = () => {
     const [submitError, setSubmitError] = useState("");
     const [verificationEmailSent, setVerificationEmailSent] = useState(null);
 
-    const onSubmit = async (data) => {
+    const [guest, setGuest] = useState(null);
+    const [staged, setStaged] = useState(false);
+    useEffect(() => {
+        getGuestTrip().then(draft => {
+            if (draft && !draft.email) setGuest({ id: draft.id, title: draft.trip.title });
+        }).catch(() => setGuest(null));
+    }, []);
+
+    const onSubmit = async ({ saveTrip, ...data }) => {
         setSubmitError("");
         try {
-            const result = await registerUser(data);
+            const guestTrip = saveTrip && guest ? await signupSnapshot(guest.id) : undefined;
+            const result = await registerUser({ ...data, guestTrip });
+            if (guestTrip) {
+                const saved = Boolean(result.data?.guestTripSaved);
+                setStaged(saved);
+                await linkGuestTrip(guest.id, data.email, saved).catch(() => setGuest(null));
+            }
             if (isPostHogConfigured) {
                 posthog.capture("account_registered", {
                     verification_email_sent: Boolean(result.data?.verificationEmailSent),
@@ -31,9 +46,11 @@ const Signup = () => {
                 <AuthStatus icon={MailCheck} title={verificationEmailSent ? "Check your" : "Account"}
                     accent={verificationEmailSent ? "inbox!" : "created."}
                     extra={!verificationEmailSent && <ResendVerification getValues={getValues} />}>
-                    {verificationEmailSent
-                        ? "We sent you a verification link. Tap it to finish signing up and get your trip on the map."
-                        : "Your account is ready, but we couldn't send the verification email. Request a fresh link below."}
+                    {!verificationEmailSent
+                        ? "Your account is ready, but we couldn't send the verification email. Request a fresh link below."
+                        : staged
+                            ? "Open the link on any device within 7 days to verify your email and save your trip."
+                            : "We sent you a verification link. Tap it to finish signing up and get your trip on the map."}
                 </AuthStatus>
             </AuthLayout>
         );
@@ -41,7 +58,7 @@ const Signup = () => {
 
     return (
         <AuthLayout signup>
-            <AuthHeading title="Join the" accent="crew.">Create an account to plan your first trip together.</AuthHeading>
+            <AuthHeading title="Join the" accent="crew.">{guest ? "Verify your email on any device to save your trip." : "Create an account to plan your first trip together."}</AuthHeading>
             <AuthForm onSubmit={handleSubmit(onSubmit)} error={submitError} submitting={isSubmitting}
                 signup action="Create my account" pending="Making your account…" resend={submitError.toLowerCase().includes("email already exists") && getValues}>
                 <div className="grid grid-cols-2 gap-[14px]">
@@ -66,6 +83,12 @@ const Signup = () => {
                         minLength: { value: 8, message: "Password must be at least 8 characters." },
                         pattern: { value: /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}$/, message: "Include an uppercase letter, lowercase letter, and a number." },
                     })} />
+                {guest && (
+                    <label className="flex items-start gap-2 text-[14px] leading-relaxed wrap-anywhere">
+                        <input type="checkbox" defaultChecked {...register("saveTrip")} className="mt-0.5" />
+                        <span>Save <strong>{guest.title}</strong> to my account. We’ll keep a copy for 7 days while you verify your email.</span>
+                    </label>
+                )}
             </AuthForm>
             <AuthSwitch signup />
         </AuthLayout>

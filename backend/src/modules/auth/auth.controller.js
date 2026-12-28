@@ -59,8 +59,8 @@ const logout = async (req, res) => {
 };
 
 const verifyEmail = async (req, res) => {
-    await authService.verifyEmail(req.params.token);
-    ApiResponse.ok(res, "Email verified successfully");
+    const result = await authService.verifyEmail(req.params.token);
+    ApiResponse.ok(res, "Email verified successfully", result);
 };
 
 const forgotPassword = async (req, res) => {

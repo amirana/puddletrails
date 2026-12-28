@@ -32,6 +32,7 @@ const VerifyEmail = () => {
                     );
                 }
 
+                setMessage(result.data?.guestTripImported ? "Your trip is saved. Log in on any device to keep planning." : "Your email is confirmed. Log in to start planning with your crew.");
                 setStatus("success");
             } catch (error) {
                 setStatus("error");
@@ -50,7 +51,7 @@ const VerifyEmail = () => {
                 </AuthStatus>
             ) : status === "success" ? (
                 <AuthStatus icon={BadgeCheck} title="You’re" accent="verified!" action="Log in to PuddleTrails">
-                    Your email is confirmed. Log in to start planning with your crew.
+                    {message}
                 </AuthStatus>
             ) : (
                 <AuthStatus icon={CircleAlert} error title="Email not" accent="verified." action="Go to log in">

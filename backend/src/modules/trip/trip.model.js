@@ -7,6 +7,7 @@ const travelerSchema = new mongoose.Schema({
 
 const tripSchema = new mongoose.Schema(
     {
+        guestImportId: { type: String, select: false },
         title: {
             type: String,
             trim: true,
@@ -48,5 +49,9 @@ const tripSchema = new mongoose.Schema(
     },
     { timestamps: true },
 );
+
+tripSchema.index({ owner: 1, guestImportId: 1 }, {
+    unique: true, partialFilterExpression: { guestImportId: { $exists: true } },
+});
 
 export default mongoose.model("Trip", tripSchema);

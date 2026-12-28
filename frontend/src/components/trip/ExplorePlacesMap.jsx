@@ -34,17 +34,14 @@ const ExplorePlacesMap = ({ destination, enabled = true }) => {
     };
 
     return (
-        <section aria-labelledby="explore-places-title" className="border-y border-[#EEE7DF] py-4 sm:py-5">
+        <section aria-labelledby="explore-places-title" className="rounded-[24px] border border-[#eae2d9] bg-white p-[24px] phone:p-[16px]">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
                     <span aria-hidden="true" className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FFF0DF] text-[#C94F46]">
                         <MapPin className="h-5 w-5" />
                     </span>
                     <div>
-                        <h3 id="explore-places-title" className="text-base font-bold text-[#29201D]">Explore places</h3>
-                        <p className="mt-1 max-w-2xl text-sm leading-6 text-[#786A62]">
-                            Browse places on the map, then add your pick to an itinerary activity.
-                        </p>
+                        <h3 id="explore-places-title" className="font-scoutie text-[23px] font-extrabold text-[#342019]">Explore places</h3>
                     </div>
                 </div>
                 <a href={searchUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#9B4A3E] transition hover:bg-[#FFF2E8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9573F]">
@@ -53,7 +50,7 @@ const ExplorePlacesMap = ({ destination, enabled = true }) => {
             </div>
 
             <form
-                className="mb-4 flex flex-col gap-2 sm:flex-row"
+                className="mb-5 flex flex-col gap-2 sm:flex-row"
                 onSubmit={handleSearch}
             >
                 <label className="sr-only" htmlFor="explore-places-search">Search places or an area</label>
@@ -68,9 +65,9 @@ const ExplorePlacesMap = ({ destination, enabled = true }) => {
                     aria-invalid={Boolean(searchError)}
                     aria-describedby={searchError ? "explore-places-search-error" : undefined}
                     placeholder="Try cafés in Paris or restaurants in London"
-                    className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#E9D9CA] bg-white px-4 text-sm text-[#29201D] placeholder:text-[#9A8C83] focus:border-[#C94F46] focus:outline-none focus:ring-2 focus:ring-[#C94F46]/15"
+                    className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#E9D9CA] bg-white px-4 text-[16px] text-[#342019] placeholder:text-[#99897f] focus:border-trail-coral focus:outline-none"
                 />
-                <button type="submit" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#E9573F] px-5 text-sm font-bold text-white transition hover:bg-[#CF4937] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9573F]">
+                <button type="submit" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#E9573F] px-5 text-sm font-bold text-white transition hover:bg-[#CF4937] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9573F]">
                     <Search className="h-4 w-4" aria-hidden="true" /> Search map
                 </button>
             </form>

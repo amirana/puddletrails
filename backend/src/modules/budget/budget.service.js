@@ -16,7 +16,7 @@ const ensureNotPastExpenseDate = (value) => {
     }
 };
 
-const toMinorUnits = (amount, currency) => {
+export const toMinorUnits = (amount, currency) => {
     const scale = getScale(currency);
     const multiplier = 10 ** scale;
     const minorUnits = Math.round((amount + Number.EPSILON) * multiplier);

@@ -1,3 +1,4 @@
+import GuestTransfer from "../components/trip/GuestTransfer.jsx";
 import { ArrowRight, CalendarDays, Compass, MapPin, Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { lazy, Suspense, useCallback, useContext, useEffect, useState } from "react";
@@ -153,6 +154,7 @@ const Dashboard = () => {
                 <AccountControls />
             </header>
             <main className="pt-wrap flex-1 pt-[36px] pb-[80px] stacked:pt-[20px]">
+                <GuestTransfer />
                 <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-[26px]">
                         <h1 className="m-0 text-[clamp(34px,4vw,54px)] leading-[1.1] font-extrabold tracking-[-.006em]">

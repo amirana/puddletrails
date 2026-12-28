@@ -1,5 +1,4 @@
-import { useState, useEffect, useContext } from "react";
-import { useParams } from "react-router-dom";
+import { useState, useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import TripSectionHeading from "../../components/trip/TripSectionHeading.jsx";
 import { tripField, tripFormCancel } from "../../components/trip/tripFormStyles.js";
@@ -7,12 +6,10 @@ import { buttonStyles } from "../../components/ui/buttonStyles.js";
 import DestinationCombobox from "../../components/ui/DestinationCombobox.jsx";
 import { updateTrip as updateTripService } from "../../services/TripService.js";
 import { Pencil } from "lucide-react";
-import AuthContext from "../../context/AuthContext.jsx";
 import posthog, { isPostHogConfigured } from "../../services/posthog.js";
 
-const EditTripForm = ({ trip, setTrip, days = [] }) => {
-    const { tripId } = useParams();
-    const { session } = useContext(AuthContext);
+const EditTripForm = ({ trip, setTrip, session, days = [] }) => {
+    const tripId = trip._id;
 
     const [isEditing, setIsEditing] = useState(false);
     const [submitError, setSubmitError] = useState("");
@@ -112,10 +109,7 @@ const EditTripForm = ({ trip, setTrip, days = [] }) => {
 
     return (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <TripSectionHeading
-                label="Trip details"
-                title={isEditing ? "Edit trip details" : "About this trip"}
-            >
+            <TripSectionHeading title={isEditing ? "Edit trip details" : "Trip details"}>
                 {!isEditing && (trip.role === "owner" || trip.role === "editor") && (
                     <button
                         type="button"
@@ -128,7 +122,7 @@ const EditTripForm = ({ trip, setTrip, days = [] }) => {
             </TripSectionHeading>
 
             {isEditing ? (
-                <div className="grid gap-4 rounded-2xl border border-[#F1D7C0] bg-[#FFF4E3] p-4 sm:grid-cols-2 sm:p-5">
+                <div className="grid gap-4 rounded-[22px] bg-[#fff0df] p-4 sm:grid-cols-2 sm:p-5">
                     <label className="text-sm font-semibold text-[#51443E]">
                         Trip name
                         <input
@@ -209,7 +203,7 @@ const EditTripForm = ({ trip, setTrip, days = [] }) => {
                     </div>
                 </div>
             ) : (
-                <p className="text-sm leading-6 text-[#65554D]">
+                <p className="rounded-[22px] border border-[#eae2d9] bg-white p-5 text-[16px] leading-relaxed whitespace-pre-wrap text-[#65554d] wrap-anywhere">
                     {trip?.description ||
                         "No description added yet. Add a few details to capture the mood, plans, or goals for this trip."}
                 </p>

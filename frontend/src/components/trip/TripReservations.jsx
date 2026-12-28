@@ -1,5 +1,7 @@
+import { Link } from "react-router-dom";
+import BookingPills from "./BookingPills.jsx";
 import TripSectionHeading from "./TripSectionHeading.jsx";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { buttonStyles } from "../ui/buttonStyles.js";
 import { tripField, tripFormCancel } from "./tripFormStyles.js";
@@ -98,13 +100,13 @@ const TripReservations = ({ tripId, session, role, days, setDays }) => {
     const [formReservation, setFormReservation] = useState(undefined);
     const canEdit = role === "owner" || role === "editor";
 
-    const saveReservations = (nextReservations) => {
+    const saveReservations = useCallback((nextReservations) => {
         setReservations(nextReservations);
         setDays((current) => current.map((day) => ({
             ...day,
             reservations: nextReservations.filter((item) => String(item.tripDayId?._id || item.tripDayId || "") === day._id),
         })));
-    };
+    }, [setDays]);
 
     useEffect(() => {
         let cancelled = false;
@@ -126,7 +128,7 @@ const TripReservations = ({ tripId, session, role, days, setDays }) => {
         };
         load();
         return () => { cancelled = true; };
-    }, [tripId, session, reloadCount]);
+    }, [tripId, session, reloadCount, saveReservations]);
 
     const handleSave = async (values) => {
         setBusy(true);
@@ -228,11 +230,7 @@ const TripReservations = ({ tripId, session, role, days, setDays }) => {
 
     return (
         <section className="space-y-4">
-            <TripSectionHeading
-                label="Trip logistics"
-                title="Bookings"
-                description="Keep confirmations and important booking details close."
-            >
+            <TripSectionHeading title="Bookings">
                 {canEdit && formReservation === undefined && <button type="button" onClick={() => { setError(""); setFormReservation(null); }} className={buttonStyles()}><Plus className="h-4 w-4" /> Add reservation</button>}
             </TripSectionHeading>
 
@@ -245,7 +243,7 @@ const TripReservations = ({ tripId, session, role, days, setDays }) => {
                     <button type="button" onClick={() => setReloadCount((count) => count + 1)} className="mt-2 text-sm font-semibold text-red-800 underline">Try again</button>
                 </div>
             ) : !reservations.length ? (
-                <div className="rounded-2xl bg-[#FFF8F0] px-5 py-6 text-center">
+                <div className="rounded-[22px] bg-[#fff0df] px-5 py-10 text-center">
                     <TicketCheck className="mx-auto h-7 w-7 text-[#A99A90]" />
                     <p className="mt-2 text-sm font-semibold text-[#29201D]">No reservations yet</p>
                     <p className="mt-1 text-xs text-[#786A62]">Add a flight, hotel, restaurant, or other booking for this trip.</p>
@@ -253,16 +251,12 @@ const TripReservations = ({ tripId, session, role, days, setDays }) => {
             ) : (
                 <ul className="space-y-4">
                     {reservations.map((reservation) => (
-                        <li key={reservation._id} className="rounded-2xl border border-[#EEE7DF] bg-white p-4 sm:p-5">
+                        <li key={reservation._id} className="rounded-[22px] border border-[#eae2d9] bg-white p-4 wrap-anywhere sm:p-5">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <div className="flex flex-wrap items-center gap-2.5">
-                                        <h3 className="text-sm font-semibold text-[#29201D]">{reservation.title}</h3>
-                                        <span className="rounded-full bg-[#FFF0E8] px-4 py-0.5 text-xs font-semibold text-[#9B4A3E]">{reservation.type}</span>
-                                        <label className={`inline-flex items-center gap-2 rounded-full px-4 py-0.5 text-xs font-semibold ${reservation.confirmed ? "bg-[#E7EFD9] text-[#5F7F59]" : "bg-[#F7F0E8] text-[#65554D]"}`}>
-                                            <input type="checkbox" checked={Boolean(reservation.confirmed)} disabled={!canEdit || busy} onChange={() => toggleConfirmed(reservation)} className="h-3.5 w-3.5 rounded border-[#D8CEC4] accent-[#7D9869] focus:ring-2 focus:ring-[#DDE8CE] disabled:opacity-60" />
-                                            {reservation.confirmed ? "Confirmed" : "Not confirmed"}
-                                        </label>
+                                        <h3 className="font-scoutie text-[21px] font-extrabold text-[#342019]">{reservation.title}</h3>
+                                        <BookingPills reservation={reservation} disabled={!canEdit || busy} onToggle={() => toggleConfirmed(reservation)} />
                                     </div>
                                     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#65554D]">
                                         <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-[#A99A90]" />{displayDate(reservation.date)}</span>
@@ -272,7 +266,9 @@ const TripReservations = ({ tripId, session, role, days, setDays }) => {
                                     {reservation.confirmationNumber && <p className="mt-3 text-xs text-[#65554D]"><span className="font-semibold">Confirmation:</span> {reservation.confirmationNumber}</p>}
                                     {reservation.notes && <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[#65554D]">{reservation.notes}</p>}
                                     <div className="mt-4 flex flex-wrap items-center gap-2">
-                                        {canEdit && (
+                                        {session.guest ? (
+                                            <Link to="/signup" className="py-2 text-[14px] font-bold text-[#943528] hover:underline">Sign up to attach files</Link>
+                                        ) : canEdit && (
                                             <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#EAE2D9] px-2.5 py-1.5 text-xs font-semibold text-[#51443E] hover:bg-[#FFFCF7] focus-within:ring-2 focus-within:ring-[#FFE4D8] ${busy ? "pointer-events-none opacity-50" : ""}`}>
                                                 <Upload className="h-3.5 w-3.5" /> {uploadingReservationId === reservation._id ? "Uploading…" : "Attach file"}
                                                 <input

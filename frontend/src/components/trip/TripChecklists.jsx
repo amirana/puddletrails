@@ -178,11 +178,7 @@ const TripChecklists = ({ tripId, session, role }) => {
 
     return (
         <section className="space-y-4">
-            <TripSectionHeading
-                label="Trip essentials"
-                title="Checklists"
-                description="The things to pack, plan, and remember."
-            >
+            <TripSectionHeading title="Checklists">
                 {canManage && !creating && <button type="button" onClick={() => setCreating(true)} className={buttonStyles()}><Plus className="h-4 w-4" /> New checklist</button>}
             </TripSectionHeading>
 
@@ -196,7 +192,7 @@ const TripChecklists = ({ tripId, session, role }) => {
                     <button type="button" onClick={() => setReloadCount((count) => count + 1)} className="mt-2 text-sm font-semibold text-red-800 underline">Try again</button>
                 </div>
             ) : !checklists.length ? (
-                <div className="rounded-2xl bg-[#FFF8F0] px-5 py-6 text-center">
+                <div className="rounded-[22px] bg-[#fff0df] px-5 py-10 text-center">
                     <ClipboardList className="mx-auto h-7 w-7 text-[#A99A90]" />
                     <p className="mt-2 text-sm font-semibold text-[#29201D]">No checklists yet</p>
                     <p className="mt-1 text-xs text-[#786A62]">Create a packing, to-do, or custom list for this trip.</p>
@@ -206,7 +202,7 @@ const TripChecklists = ({ tripId, session, role }) => {
                     {TYPES.map((type) => {
                         const sectionLists = checklists.filter((checklist) => checklist.type === type.value);
                         if (!sectionLists.length) return null;
-                        return <section key={type.value} aria-labelledby={`checklist-type-${type.value}`}>
+                        return <section key={type.value} className="rounded-[22px] border border-[#eae2d9] bg-white p-5 wrap-anywhere phone:p-3" aria-labelledby={`checklist-type-${type.value}`}>
                             <h3 id={`checklist-type-${type.value}`} className="mb-1 flex items-center gap-2 border-b border-[#EEE7DF] pb-2 text-base font-bold text-[#29201D]"><span aria-hidden="true" className={`h-2 w-2 rounded-full ${type.value === "packing" ? "bg-[#7D9869]" : type.value === "to-do" ? "bg-[#E9573F]" : "bg-[#FFD34E]"}`} />{type.label}</h3>
                             <div className="divide-y divide-[#EEE7DF]">
                                 {sectionLists.map((checklist) => <article key={checklist._id} className="py-3">
