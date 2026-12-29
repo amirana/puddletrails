@@ -74,7 +74,7 @@ const Profile = () => {
     };
 
     return (
-        <div className="flex min-h-screen flex-col bg-[#FFFCF7] font-copy text-[#29201D]">
+        <div className="ph-no-capture flex min-h-screen flex-col bg-[#FFFCF7] font-copy text-[#29201D]">
             <AppHeader />
             <main className="w-full flex-1 px-4 py-6 sm:px-8 sm:py-10">
                 <div className="mx-auto max-w-4xl">

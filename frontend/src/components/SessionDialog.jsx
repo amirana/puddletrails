@@ -31,7 +31,7 @@ export default function SessionDialog({ user, onResume, onSignOut }) {
     return (
         <dialog ref={dialog} aria-labelledby="session-title" onCancel={event => event.preventDefault()}
             onKeyDown={event => event.stopPropagation()}
-            className="m-auto w-[min(92%,26rem)] rounded-3xl bg-[#FFFCF7] p-6 font-copy text-[#29201D] shadow-xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+            className="ph-no-capture m-auto w-[min(92%,26rem)] rounded-3xl bg-[#FFFCF7] p-6 font-copy text-[#29201D] shadow-xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
             <h2 id="session-title" className="text-2xl font-bold">Your session expired</h2>
             <p className="mb-4 text-sm break-words">
                 Sign in as {user.email} to continue your pending requests. Signing out discards unsaved changes.

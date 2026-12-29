@@ -1,5 +1,6 @@
 import Trip from "./trip.model.js";
 import TripMember from "./tripmember.model.js";
+import { reserveInvitation, releaseCooldown } from "./invitation-limit.js";
 import Invitation from "./tripinvitation.model.js";
 import User from "../auth/auth.model.js";
 import crypto from "crypto";
@@ -36,25 +37,15 @@ const createTrip = async (tripData, userId) => {
 };
 
 const getTrips = async (userId) => {
-    const memberships = await TripMember.find({
-        user: userId,
-    });
+    const memberships = await TripMember.find({ user: userId }).select("trip role");
+    const roles = new Map(memberships.map(member => [String(member.trip), member.role]));
+    const trips = await Trip.find({ _id: { $in: memberships.map(member => member.trip) } })
+        .select("-travelers");
 
-    const tripIds = memberships.map((member) => member.trip);
-
-    const trips = await Trip.find({
-        $or: [{ owner: userId }, { _id: { $in: tripIds } }],
-    }).select("-travelers");
-
-    return trips.map((trip) => {
-        const membership = memberships.find(
-            (member) => member.trip.toString() === trip._id.toString(),
-        );
-
-        return {
-            ...trip.toObject(),
-            role: membership?.role,
-        };
+    return trips.flatMap(trip => {
+        const role = roles.get(String(trip._id));
+        if (trip.owner.equals(userId) !== (role === "owner")) return [];
+        return [{ ...trip.toObject(), role }];
     });
 };
 
@@ -72,20 +63,22 @@ const getTrip = async (tripId, userId) => {
         user: userId,
     });
 
-    if (trip.owner.toString() !== userId.toString() && !member) {
-        throw ApiError.unAuthorized("You do not have access to this trip");
+    const owner = trip.owner.equals(userId);
+    if (!member || owner !== (member.role === "owner")) {
+        throw ApiError.forbidden("You do not have access to this trip");
     }
 
     const members = await TripMember.find({ trip: tripId })
-        .populate("user", "firstName lastName email avatar")
+        .select("role user")
+        .populate("user", owner ? "firstName lastName email avatar" : "firstName lastName avatar")
         .sort({ createdAt: 1 });
     const memberIds = new Set(members.map((membership) => String(membership._id)));
 
     return {
         ...trip.toObject(),
-        role: trip.owner.toString() === userId.toString() ? "owner" : member.role,
+        role: member.role,
         members,
-        ...(trip.owner.equals(userId) && {
+        ...(owner && {
             pendingInvitations: await Invitation.find({
                 trip: tripId, status: "pending", expiresAt: { $gt: new Date() },
             }).select("email role travelerId expiresAt"),
@@ -229,6 +222,7 @@ const hashToken = (token) =>
 const issueInvitation = async (tripId, owner, details, resendId) => {
     const token = crypto.randomBytes(32).toString("hex");
     const hash = hashToken(token);
+    const delivery = crypto.randomUUID();
     const { invitation, title, previous } = await Trip.db.transaction(async (session) => {
         // Serialize invitations for the same traveler, even across different emails.
         const trip = await Trip.findOneAndUpdate(
@@ -257,6 +251,7 @@ const issueInvitation = async (tripId, owner, details, resendId) => {
             }).session(session)) throw ApiError.conflict("This traveler already has a pending invitation");
         }
 
+        await reserveInvitation(owner, email, delivery, now, session);
         const expiresAt = new Date(now.getTime() + 7 * 86400000);
         if (previous) await Invitation.deleteOne({ _id: previous._id }, { session });
         const [record] = await Invitation.create([{
@@ -274,6 +269,7 @@ const issueInvitation = async (tripId, owner, details, resendId) => {
     } catch {
         // Never undo an acceptance, revocation or newer resend during delivery.
         await Trip.db.transaction(async (session) => {
+            await releaseCooldown(invitation.email, delivery, session);
             const result = await Invitation.deleteOne({ token: hash, status: "pending" }, { session });
             if (result.deletedCount && resendId) await Invitation.create([previous], { session });
         });
@@ -306,6 +302,9 @@ export const resolveInvitation = async token => {
 
 const lookupInvitation = async (token, userId, session) => {
     // Keep original email links and existing API clients working.
+    if (!/^(?:[a-f0-9]{24}|[a-f0-9]{64})$/.test(token)) {
+        throw ApiError.notFound("This invitation is no longer available");
+    }
     const filter = /^[a-f0-9]{24}$/.test(token) ? { _id: token } : { token: hashToken(token) };
     const invitation = await Invitation.findOne(filter).session(session);
     if (!invitation) {
@@ -328,7 +327,10 @@ const getInvitation = async (token, userId) => {
     const { status, trip, role, expiresAt } = invitation;
     if (status === "accepted" && !member) throw ApiError.notFound("Invitation unavailable");
     const expired = status === "pending" && expiresAt <= new Date();
-    return { title, trip, role, expiresAt, status: member ? "accepted" : expired ? "expired" : status };
+    if (!member && (expired || status === "declined")) {
+        return { status: expired ? "expired" : "declined" };
+    }
+    return { title, trip, role, expiresAt, status: member ? "accepted" : status };
 };
 
 const respond = (token, userId, status) => Trip.db.transaction(async (session) => {

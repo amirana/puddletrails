@@ -148,7 +148,7 @@ const Dashboard = () => {
     }
 
     return (
-        <div className="flex min-h-svh flex-col bg-[#fffbf2] font-copy text-[16px] leading-[1.5] text-[#342019]">
+        <div className="ph-no-capture flex min-h-svh flex-col bg-[#fffbf2] font-copy text-[16px] leading-[1.5] text-[#342019]">
             <header className="pt-wrap flex h-[100px] items-center justify-between stacked:h-[80px]">
                 <BrandLink />
                 <AccountControls />

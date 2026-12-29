@@ -8,13 +8,6 @@ import posthogLogger from "../services/posthogLogger.js";
 
 const AuthContext = createContext();
 
-function identify(user) {
-    posthog.identify(user._id, {
-        email: user.email,
-        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || undefined,
-    });
-}
-
 function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [session, setSession] = useState(null);
@@ -25,7 +18,7 @@ function AuthProvider({ children }) {
 
     const location = useLocation();
     useEffect(() => {
-        if (startAnalytics() && user) identify(user);
+        if (startAnalytics() && user) posthog.identify(user._id);
     }, [location, user]);
 
     const startSession = useCallback(({ user, accessToken }) => {
@@ -36,7 +29,7 @@ function AuthProvider({ children }) {
         current.current = next;
         setSession(next);
         setUser(user);
-        if (isPostHogConfigured) identify(user);
+        if (isPostHogConfigured) posthog.identify(user._id);
     }, []);
 
     useEffect(() => {

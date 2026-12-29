@@ -15,7 +15,7 @@ const tripMemberSchema = new mongoose.Schema(
         role: {
             type: String,
             enum: ["owner", "editor", "viewer"],
-            default: "owner",
+            required: true,
         },
     },
     { timestamps: true },

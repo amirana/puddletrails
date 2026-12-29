@@ -37,7 +37,13 @@ function dialogCopy({ kind, person, invitation }) {
     }
 }
 
-function requestError(status, kind) {
+function requestError({ status, retryAfter }, kind) {
+    if (status === 429) {
+        const wait = Number.isInteger(retryAfter) && retryAfter > 0
+            ? new Date(Date.now() + retryAfter * 1000).toLocaleTimeString()
+            : null;
+        return wait ? `Invitation limit reached. Try again at ${wait}.` : "Please wait before sending another invitation.";
+    }
     if (status === 403) return "You no longer have permission to do this. Refresh the trip to check your access.";
     if (status === 404 || status === 409) return "The list of travelers has changed. Refresh this trip to see the latest members and invitations.";
     if (status === 502 && ["invite", "resend"].includes(kind)) return "We couldn’t send the email. Check the address and try again.";
@@ -129,7 +135,7 @@ export default function PeopleDialog({ action, trip, setTrip, session, onClose, 
                 navigate("/dashboard", { replace: true });
             }
         } catch (failure) {
-            setError(requestError(failure.status, kind));
+            setError(requestError(failure, kind));
         } finally {
             setBusy(false);
         }
@@ -170,6 +176,7 @@ export default function PeopleDialog({ action, trip, setTrip, session, onClose, 
                         {kind === "invite" && <label className="block text-sm font-bold">Email address
                             <input className={tripField} name="email" type="email" autoComplete="off" required maxLength={322}
                                 placeholder="name@example.com" disabled={busy} />
+                            <span className="mt-2 block text-sm font-normal text-[#65554d]">Members can see the itinerary, budget, bookings and attached files.</span>
                         </label>}
                         {(kind === "invite" || kind === "role") && (
                             <fieldset className="space-y-2" disabled={busy}>
@@ -179,7 +186,7 @@ export default function PeopleDialog({ action, trip, setTrip, session, onClose, 
                                         <input className="mt-1 size-4 shrink-0 accent-[#b73a2a]" type="radio" name="role"
                                             value={value} checked={role === value} onChange={() => setRole(value)} />
                                         <span className="text-sm"><strong className="block capitalize">{value}</strong>
-                                            {value === "viewer" ? "Can see plans and comment." : "Can also edit plans, bookings and the budget."}
+                                            {value === "viewer" ? "Can see plans, comment and check off items." : "Can also edit plans, bookings and the budget."}
                                         </span>
                                     </label>
                                 ))}

@@ -6,7 +6,7 @@ export default class TripInvitationDto extends BaseDto {
         email: Joi.string().trim().lowercase().email({ tlds: { allow: false } }).max(322).required(),
         role: Joi.string().valid("viewer", "editor").required(),
         travelerId: Joi.string().hex().length(24),
-    });
+    }).required();
 }
 
 export class InvitationParamsDto extends BaseDto {

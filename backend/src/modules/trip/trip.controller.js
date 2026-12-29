@@ -39,7 +39,7 @@ const updateTripMember = async (req, res) => {
     const member = await tripService.updateTripMember(
         req.params.tripId,
         req.params.memberId,
-        req.body.role,
+        req.body?.role,
     );
     ApiResponse.ok(res, "Trip member role updated", member);
 };
@@ -125,16 +125,16 @@ const acceptInvitation = async (req, res) => {
         req.user.id,
     );
 
-    ApiResponse.ok(res, "Trip invitation accepted", result);
+    ApiResponse.ok(res, "Trip invitation accepted", { member: { trip: result.member.trip, role: result.member.role } });
 };
 
 const declineInvitation = async (req, res) => {
-    const result = await tripService.declineInvitation(
+    await tripService.declineInvitation(
         req.params.token,
         req.user.id,
     );
 
-    ApiResponse.ok(res, "Trip invitation declined", result);
+    ApiResponse.ok(res, "Trip invitation declined");
 };
 
 export {

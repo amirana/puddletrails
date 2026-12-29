@@ -23,6 +23,9 @@ test("invite input normalizes email and excludes owner grants and malformed trav
 // Run with INVITATION_TEST_URI pointing at a test replica set.
 const uri = process.env.INVITATION_TEST_URI;
 test("trip invitations", { skip: !uri }, async (t) => {
+    // Advance between independent lifecycle cases without sleeping through delivery limits.
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    t.beforeEach(() => t.mock.timers.tick(3600001));
     const id = () => new mongoose.Types.ObjectId();
     await mongoose.connect(uri, { dbName: "invitation_test_" + id() });
     t.after(async () => {
@@ -33,7 +36,7 @@ test("trip invitations", { skip: !uri }, async (t) => {
     const [owner, user, other] = [id(), id(), id()];
     const email = "guest@example.com";
     await User.collection.insertMany([
-        { _id: owner, email: "owner@example.com" },
+        { _id: owner, email: "owner@example.com", isVerified: true },
         { _id: user, email, isVerified: true },
         { _id: other, isVerified: true, email: "other@example.com" },
     ]);
@@ -60,6 +63,7 @@ test("trip invitations", { skip: !uri }, async (t) => {
         const result = await invite();
         assert.ok(!result.token && !result.invitation.token);
         const first = token;
+        t.mock.timers.tick(60001);
         const resend = () => trips.resendInvitation(trip, result.invitation._id, owner);
         fail = true;
         await assert.rejects(resend(), { statusCode: 502 });
@@ -115,6 +119,7 @@ test("trip invitations", { skip: !uri }, async (t) => {
         assert.equal(member.role, "editor");
         assert.equal((await trips.getTrip(trip, owner)).travelers.length, 0);
         await trips.removeTripMember(trip, member._id);
+        t.mock.timers.tick(60001);
         const next = await trips.addTraveler(trip, "Alex");
         await invite(next._id);
         await trips.removeTraveler(trip, next._id);
@@ -154,6 +159,7 @@ test("trip invitations", { skip: !uri }, async (t) => {
             await Member.create({ trip, user: other, role: "editor" });
             assert.equal((await call(other, invitation._id + "/resend", "POST")).status, 403);
             assert.equal((await call(other, invitation._id, "DELETE")).status, 403);
+            t.mock.timers.tick(60001);
             const response = await call(owner, invitation._id + "/resend", "POST");
             assert.equal(response.status, 200);
             const replacement = (await response.json()).data.invitation;
@@ -174,6 +180,7 @@ test("trip invitations", { skip: !uri }, async (t) => {
 });
 
 test("verification and password emails resume the selected invitation independently of guest migration", { skip: !uri }, async t => {
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
     const auth = await import("../src/modules/auth/auth.service.js");
     const { default: RegisterDto } = await import("../src/modules/auth/dto/register.dto.js");
     const owner = new mongoose.Types.ObjectId();
@@ -207,6 +214,9 @@ test("verification and password emails resume the selected invitation independen
         return { id: String(invitationId), token, trip: _id };
     }
     const first = await invite("Shared <script>");
+    await assert.rejects(invite("Too soon"), { statusCode: 429, retryAfter: 60 });
+    assert.equal(messages.length, 1);
+    t.mock.timers.tick(60000);
     const other = await invite("Second");
     const wrong = await invite("Private", "elsewhere@example.com");
     await assert.rejects(trips.resolveInvitation({ $ne: null }), { statusCode: 400 });
@@ -247,7 +257,7 @@ test("verification and password emails resume the selected invitation independen
     await auth.forgotPassword(email, other.id);
     assert.equal(messages.at(-1).searchParams.get("invite"), other.id);
     await Invitation.updateOne({ _id: other.id }, { expiresAt: new Date(0) });
-    assert.equal((await trips.getInvitation(other.id, user._id)).status, "expired");
+    assert.deepEqual(await trips.getInvitation(other.id, user._id), { status: "expired" });
     await assert.rejects(trips.acceptInvitation(other.id, user._id), { statusCode: 409 });
     await trips.revokeInvitation(other.trip, other.id);
     await assert.rejects(trips.getInvitation(other.id, user._id), { statusCode: 404 });

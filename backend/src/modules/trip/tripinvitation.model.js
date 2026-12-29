@@ -23,7 +23,7 @@ const tripInvitationSchema = new mongoose.Schema({
         type: String,
         select: false,
         required: true,
-        unique: false,
+        index: true,
     },
     expiresAt: {
         type: Date,

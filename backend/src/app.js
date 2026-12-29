@@ -13,6 +13,10 @@ app.use(
         credentials: true,
     }),
 );
+app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+});
 app.use(["/api/trips/import", "/api/auth/register"], express.json({ limit: "2mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -24,15 +28,19 @@ app.use("/api/trips", tripRoute);
 
 // Catch-all for undefined routes
 app.all("{*path}", (req, res) => {
-    throw ApiError.notFound(`Route ${req.originalUrl} not found`);
+    throw ApiError.notFound("Route not found");
 });
 
 app.use((error, req, res, next) => {
     const statusCode = error.statusCode || 500;
 
+    if (error.retryAfter && error instanceof ApiError) {
+        res.set("Retry-After", String(error.retryAfter));
+    }
     res.status(statusCode).json({
+        ...(error instanceof ApiError && error.retryAfter ? { retryAfter: error.retryAfter } : {}),
         ...(error instanceof ApiError && error.code ? { code: error.code } : {}),
-        message: error.message || "Internal server error",
+        message: error instanceof ApiError ? error.message : statusCode >= 500 ? "Internal server error" : "Invalid request",
     });
 });
 

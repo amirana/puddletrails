@@ -148,3 +148,13 @@ test("signing out during a refresh cancels the pending save and uses the fresh t
     await assert.rejects(getTrips(session), /session has ended/);
     assert.deepEqual(calls, ["/api/trips/", "/api/auth/refresh", "/api/auth/logout"]);
 });
+
+test("a throttled invitation exposes the retry delay without refreshing or replaying email", async t => {
+    const session = createSession("token", "alice", assert.fail);
+    const delivery = t.mock.method(globalThis, "fetch", async () =>
+        Response.json({ code: "INVITATION_RATE_LIMIT", retryAfter: 42 }, { status: 429 }));
+    await assert.rejects(session.request("/api/trips/test/invitations", { method: "POST" }), {
+        status: 429, code: "INVITATION_RATE_LIMIT", retryAfter: 42,
+    });
+    assert.equal(delivery.mock.calls.length, 1);
+});

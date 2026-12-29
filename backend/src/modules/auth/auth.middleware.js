@@ -14,6 +14,8 @@ const authenticate = async (req, res, next) => {
     const user = await User.findById(decoded.id);
     if (!user) throw ApiError.unAuthorized("User no longer exists");
 
+    if (!user.isVerified) throw ApiError.forbidden("Verify your email to continue");
+
     req.user = {
         id: user._id,
         firstName: user.firstName,
@@ -22,14 +24,5 @@ const authenticate = async (req, res, next) => {
     };
     next();
 };
-
-// const authorize = (...roles) => {
-//     return (req, res, next) => {
-//         if (!roles.includes(req.user.role)) {
-//             throw ApiError.forbidden("You don't have permission to perform this action")
-//         }
-        // next()
-//     }
-// }
 
 export { authenticate };

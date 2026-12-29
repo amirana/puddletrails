@@ -18,6 +18,7 @@ async function send(path, options, token) {
         const error = new Error(result?.message || "Could not complete the request. Please try again.");
         error.status = response.status;
         error.code = result?.code;
+        if (response.status === 429) error.retryAfter = result?.retryAfter;
         throw error;
     }
     return result;

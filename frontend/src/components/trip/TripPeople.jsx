@@ -72,7 +72,7 @@ export default function TripPeople({ trip, userId, guest, onAction, notice }) {
 
             {notice && <p role="status" className="sticky top-2 z-10 rounded-xl bg-[#e4f4ec] px-4 py-3 text-sm text-[#226653] shadow-sm wrap-anywhere">{notice}</p>}
             <Group title={guest ? "On this device" : "Trip members"} count={members.length}
-                description={guest ? "Only you can see this draft in this browser." : "Viewers can read plans and comment. Editors can also change the plans."}>
+                description={guest ? "Only you can see this draft in this browser." : "Viewers can read plans, comment and check off items. Editors can also change plans. Only the owner sees member emails."}>
                 {members.map(member => {
                     const name = travelerName(member);
                     const me = member.user?._id === userId;
@@ -80,7 +80,7 @@ export default function TripPeople({ trip, userId, guest, onAction, notice }) {
                     return (
                         <li className={row} key={member._id}>
                             <Identity icon={<TravelerAvatar member={member} />} name={me ? name + " (you)" : name}>
-                                {member.user?.email}
+                                {owner && member.user?.email}
                             </Identity>
                             <div className="flex shrink-0 flex-wrap items-center gap-1 max-[360px]:gap-0">
                                 <span className={badge + (isOwner ? " bg-[#fff0cf] text-[#764416]" : " bg-[#e4f4ec] text-[#226653] tiny:px-2")}>

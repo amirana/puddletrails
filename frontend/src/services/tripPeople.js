@@ -1,6 +1,6 @@
 export function travelerName(person) {
     return person.name || [person.user?.firstName, person.user?.lastName].filter(Boolean).join(" ")
-        || person.user?.email || "Traveler";
+        || "Traveler";
 }
 
 // An invitation linked to a named traveler represents the same person.

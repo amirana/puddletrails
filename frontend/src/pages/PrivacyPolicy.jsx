@@ -21,7 +21,7 @@ const sections = [
     {
         title: "How trip information is shared",
         paragraphs: [
-            "Trip information is available to the members of that trip according to their access. When you invite someone, we use the email address you provide to send the invitation and help them join the trip.",
+            "Trip members can see one another’s names and profile photos, along with shared plans, budgets, bookings and attached files. Only the owner sees email addresses in the member list and pending invitations. We use invitation addresses to deliver links and keep short-lived records of invitation attempts to limit unwanted email.",
             "We use service providers to host the app and its data, send email, and store reservation attachments. They process information for us to provide those services. We may also disclose information if required by law or needed to protect the service and its users. We do not sell personal information.",
         ],
     },

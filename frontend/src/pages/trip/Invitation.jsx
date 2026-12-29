@@ -137,6 +137,9 @@ function Review({ id, retry }) {
         <AuthHeading title="You’re" accent="invited!">
             Join <strong className="wrap-anywhere">{title}</strong> as {role === "editor" ? "an editor to help plan the trip" : "a viewer to follow the plans"}.
         </AuthHeading>
+        <p className="mt-3 text-sm text-[#65554d]">
+            Members will see your name and profile photo. Only the trip owner will see your email address.
+        </p>
         <button className={primary} disabled={!!busy} onClick={() => respond("accept")}>
             {busy === "accept" ? "Joining…" : "Accept invitation"}
         </button>
