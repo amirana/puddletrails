@@ -4,7 +4,7 @@ const tripInvitationSchema = new mongoose.Schema({
     trip: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Trip",
-        require: true,
+        required: true,
     },
     email: {
         type: String,
@@ -16,18 +16,18 @@ const tripInvitationSchema = new mongoose.Schema({
     role: {
         type: String,
         enum: ["editor", "viewer"],
-        require: true,
+        required: true,
     },
     travelerId: mongoose.Schema.Types.ObjectId,
     token: {
         type: String,
         select: false,
-        require: true,
+        required: true,
         unique: false,
     },
     expiresAt: {
         type: Date,
-        require: true,
+        required: true,
     },
     status: {
         type: String,

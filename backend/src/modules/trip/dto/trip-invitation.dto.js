@@ -8,3 +8,10 @@ export default class TripInvitationDto extends BaseDto {
         travelerId: Joi.string().hex().length(24),
     });
 }
+
+export class InvitationParamsDto extends BaseDto {
+    static schema = Joi.object({
+        tripId: Joi.string().hex().length(24).required(),
+        invitationId: Joi.string().hex().length(24).required(),
+    });
+}

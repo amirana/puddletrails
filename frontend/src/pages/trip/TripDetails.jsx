@@ -28,6 +28,8 @@ import {
     getTripDays as getTripDaysService,
     leaveTrip as leaveTripService,
     removeTripMember as removeTripMemberService,
+    resendInvitation,
+    revokeInvitation,
     sendInvitation as sendInvitationService,
     updateTripMember as updateTripMemberService,
 } from "../../services/TripService.js";
@@ -100,6 +102,7 @@ const TripDetails = ({ guest, onDiscard }) => {
         error: "",
     });
     const [memberBusyId, setMemberBusyId] = useState("");
+    const [inviteNotice, setInviteNotice] = useState("");
     const [memberError, setMemberError] = useState("");
     const inviteRef = useRef(null);
     const [inviteDialog, setInviteDialog] = useState(null);
@@ -178,16 +181,43 @@ const TripDetails = ({ guest, onDiscard }) => {
         };
     }, [tripId, session, tripReady, trip?.startDate, trip?.endDate]);
 
+    const updateInvitations = (id, next) => setTrip(current => {
+        if (current?._id !== tripId) return current;
+        const pendingInvitations = (current.pendingInvitations ?? []).filter(item =>
+            item._id !== id && item.email !== next?.email);
+        if (next) pendingInvitations.push(next);
+        return { ...current, pendingInvitations };
+    });
+
+    const handlePendingInvite = async (invite, resend) => {
+        if (!resend && !window.confirm(`Revoke the invitation for ${invite.email}?`)) return;
+        setMemberBusyId(invite._id);
+        setMemberError("");
+        setInviteNotice("");
+        try {
+            const action = resend ? resendInvitation : revokeInvitation;
+            const result = await action(tripId, invite._id, session);
+            updateInvitations(invite._id, result.data?.invitation);
+            setInviteNotice(resend ? "Invitation resent." : "Invitation revoked.");
+        } catch (error) {
+            setMemberError(error.message);
+        } finally {
+            setMemberBusyId("");
+        }
+    };
+
     const handleSendInvitation = async (data) => {
         setInviteState({ busy: true, message: "", error: "" });
         try {
-            await sendInvitationService(
+            const result = await sendInvitationService(
                 tripId,
                 data.email,
                 data.role,
                 session,
                 inviteDialog.traveler?._id,
             );
+            updateInvitations(null, result.data.invitation);
+            setInviteNotice("");
             if (isPostHogConfigured) {
                 posthog.capture("trip_invitation_sent", {
                     invited_role: data.role,
@@ -280,6 +310,8 @@ const TripDetails = ({ guest, onDiscard }) => {
 
     const canEdit = trip?.role === "owner" || trip?.role === "editor";
     const owner = trip?.role === "owner";
+    const pending = trip?.pendingInvitations?.filter(invite =>
+        !invite.travelerId || travelers.some(person => person._id === invite.travelerId));
 
     function moveTab(event, index) {
         const count = tripTabs.length;
@@ -351,6 +383,28 @@ const TripDetails = ({ guest, onDiscard }) => {
                         );
                     })}
                 </TripTravelers>
+                {inviteNotice && <p role="status" className="text-sm text-[#226653]">{inviteNotice}</p>}
+                {owner && pending?.length > 0 && (
+                    <div className="rounded-2xl border border-[#eadfd4] bg-white px-5 pt-5">
+                        <h3 className="font-bold">Pending invitations</h3>
+                        <ul className="divide-y divide-[#eadfd4]">
+                            {pending.map(invite => (
+                                <li key={invite._id} className="flex flex-wrap items-center justify-between gap-x-4 py-3 text-sm">
+                                    <div className="min-w-0">
+                                        <p className="font-semibold [overflow-wrap:anywhere]">{invite.email}</p>
+                                        <p className="capitalize text-[#65554D]">{invite.role}</p>
+                                    </div>
+                                    <div className="flex gap-5 font-semibold">
+                                        <button disabled={!!memberBusyId} onClick={() => handlePendingInvite(invite, true)}
+                                            className="min-h-11 text-[#226653] hover:underline disabled:opacity-50">Resend</button>
+                                        <button disabled={!!memberBusyId} onClick={() => handlePendingInvite(invite, false)}
+                                            className="min-h-11 text-[#a33128] hover:underline disabled:opacity-50">Revoke</button>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
             </section>
         ),
     };

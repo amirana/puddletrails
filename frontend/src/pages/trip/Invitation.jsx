@@ -33,6 +33,7 @@ const Invitation = () => {
 
         const loadInvitation = async () => {
             setLoading(true);
+            setInvitation(null);
             setError("");
 
             try {

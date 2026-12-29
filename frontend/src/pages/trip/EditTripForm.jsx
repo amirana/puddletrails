@@ -83,6 +83,7 @@ const EditTripForm = ({ trip, setTrip, session, days = [] }) => {
                 ...response.data,
                 role: prev.role,
                 members: prev.members,
+                pendingInvitations: prev.pendingInvitations,
             }));
             if (isPostHogConfigured) {
                 posthog.capture("trip_updated", {

@@ -1,6 +1,6 @@
 import Trip from "./trip.model.js";
 import TripMember from "./tripmember.model.js";
-import tripInvitation from "./tripinvitation.model.js";
+import Invitation from "./tripinvitation.model.js";
 import User from "../auth/auth.model.js";
 import crypto from "crypto";
 import ApiError from "../../common/utils/api-error.js";
@@ -85,6 +85,11 @@ const getTrip = async (tripId, userId) => {
         ...trip.toObject(),
         role: trip.owner.toString() === userId.toString() ? "owner" : member.role,
         members,
+        ...(trip.owner.equals(userId) && {
+            pendingInvitations: await Invitation.find({
+                trip: tripId, status: "pending", expiresAt: { $gt: new Date() },
+            }).select("email role travelerId expiresAt"),
+        }),
         // Acceptance can finish between the trip read and the membership read.
         travelers: trip.travelers.filter((traveler) => !memberIds.has(String(traveler._id))),
     };
@@ -154,27 +159,19 @@ const updateTripMember = async (tripId, memberId, role) => {
     return member.populate("user", "firstName lastName email avatar");
 };
 
-const removeTripMember = async (tripId, memberId) => {
-    const member = await TripMember.findOne({ _id: memberId, trip: tripId });
-    if (!member) throw ApiError.notFound("Trip member not found");
-    if (member.role === "owner") {
-        throw ApiError.forbidden("The trip owner cannot be removed");
-    }
-
-    await member.deleteOne();
-    return member;
-};
-
-const leaveTrip = async (tripId, userId) => {
-    const member = await TripMember.findOne({ trip: tripId, user: userId });
+const removeMembership = (trip, filter) => Trip.db.transaction(async (session) => {
+    const member = await TripMember.findOne({ trip, ...filter }).session(session);
     if (!member) throw ApiError.notFound("Trip membership not found");
-    if (member.role === "owner") {
-        throw ApiError.forbidden("The trip owner cannot leave their trip");
-    }
+    if (member.role === "owner") throw ApiError.forbidden("The trip owner cannot leave or be removed");
 
-    await member.deleteOne();
+    const user = await User.findById(member.user).select("email").session(session);
+    if (user) await Invitation.deleteOne({ trip, email: user.email }, { session });
+    await member.deleteOne({ session });
     return member;
-};
+});
+
+const removeTripMember = (trip, memberId) => removeMembership(trip, { _id: memberId });
+const leaveTrip = (trip, user) => removeMembership(trip, { user });
 
 const addTraveler = async (tripId, name) => {
     const trip = await Trip.findByIdAndUpdate(
@@ -196,21 +193,27 @@ const updateTraveler = async (tripId, travelerId, name) => {
     return trip.travelers.id(travelerId);
 };
 
-const removeTraveler = async (tripId, travelerId, session) => {
+const pullTraveler = async (tripId, travelerId, session) => {
     const result = await Trip.updateOne(
         { _id: tripId, "travelers._id": travelerId },
         { $pull: { travelers: { _id: travelerId } } },
         { session },
     );
     if (!result.matchedCount) throw ApiError.notFound("Traveler not found");
+    await Invitation.deleteMany({ trip: tripId, travelerId, status: "pending" }, { session });
 };
 
-const deleteTrip = async (tripId) => {
-    const deletedTrip = await Trip.findByIdAndDelete(tripId);
+const removeTraveler = (tripId, travelerId) =>
+    Trip.db.transaction((session) => pullTraveler(tripId, travelerId, session));
 
-    if (!deletedTrip) {
-        throw ApiError.notFound("Trip not found");
-    }
+const deleteTrip = async (tripId) => {
+    const deletedTrip = await Trip.db.transaction(async (session) => {
+        const trip = await Trip.findByIdAndDelete(tripId, { session });
+        if (!trip) throw ApiError.notFound("Trip not found");
+        await Invitation.deleteMany({ trip: tripId }, { session });
+        await TripMember.deleteMany({ trip: tripId }, { session });
+        return trip;
+    });
 
     await deleteTripDays(tripId);
     await deleteExpensesForTrip(tripId);
@@ -223,204 +226,114 @@ const deleteTrip = async (tripId) => {
 const hashToken = (token) =>
     crypto.createHash("sha256").update(token).digest("hex");
 
-const createInvitation = async (tripId, email, role, userId, travelerId) => {
+const issueInvitation = async (tripId, owner, details, resendId) => {
     const token = crypto.randomBytes(32).toString("hex");
-    const trip = await Trip.findOne({
-        _id: tripId,
-        owner: userId,
+    const hash = hashToken(token);
+    const { invitation, title, previous } = await Trip.db.transaction(async (session) => {
+        // Serialize invitations for the same traveler, even across different emails.
+        const trip = await Trip.findOneAndUpdate(
+            { _id: tripId, owner }, { $inc: { __v: 1 } }, { session, timestamps: false },
+        );
+        if (!trip) throw ApiError.notFound("Trip not found");
+
+        const previous = await Invitation.findOne({
+            trip: tripId, ...(resendId ? { _id: resendId, status: "pending" } : { email: details.email }),
+        }).select("+token").session(session).lean();
+        if (resendId && !previous) throw ApiError.notFound("Invitation is no longer pending");
+
+        const { email, role, travelerId } = details ?? previous;
+        const user = await User.findOne({ email }).select("_id").session(session);
+        if (user && (trip.owner.equals(user._id) || await TripMember.exists({ trip: tripId, user: user._id }).session(session))) {
+            throw ApiError.conflict("This person already has access to the trip");
+        }
+        const now = new Date();
+        if (!resendId && previous?.status === "pending" && previous.expiresAt > now) {
+            throw ApiError.conflict("Invitation already pending. Resend it from People.");
+        }
+        if (travelerId) {
+            if (!trip.travelers.id(travelerId)) throw ApiError.notFound("Traveler not found");
+            if (await Invitation.exists({
+                trip: tripId, travelerId, email: { $ne: email }, status: "pending", expiresAt: { $gt: now },
+            }).session(session)) throw ApiError.conflict("This traveler already has a pending invitation");
+        }
+
+        const expiresAt = new Date(now.getTime() + 7 * 86400000);
+        if (previous) await Invitation.deleteOne({ _id: previous._id }, { session });
+        const [record] = await Invitation.create([{
+            trip: tripId, email, role, travelerId, token: hash, expiresAt,
+        }], { session });
+        const invitation = record.toObject();
+        delete invitation.token;
+        return { invitation, title: trip.title, previous };
     });
 
     try {
-        if (!trip) {
-            throw ApiError.notFound("Trip not found");
-        }
-        if (travelerId && !trip.travelers.id(travelerId)) {
-            throw ApiError.notFound("Traveler not found");
-        }
-
-        const hashedToken = hashToken(token);
-
-        const invitation = await tripInvitation.create({
-            trip: tripId,
-            email,
-            role,
-            travelerId,
-            token: hashedToken,
-            expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
+        await sendInvitationEmail(invitation.email, token, title, invitation.role);
+    } catch {
+        // Never undo an acceptance, revocation or newer resend during delivery.
+        await Trip.db.transaction(async (session) => {
+            const result = await Invitation.deleteOne({ token: hash, status: "pending" }, { session });
+            if (result.deletedCount && resendId) await Invitation.create([previous], { session });
         });
+        throw new ApiError(502, "Could not send the invitation. Please try again.");
+    }
+    return { invitation };
+};
 
-        try {
-            await sendInvitationEmail(email, token, trip.title, role);
-        } catch (error) {
-            if (travelerId) {
-                await tripInvitation.deleteOne({ _id: invitation._id, status: "pending" });
-            }
-            throw error;
-        }
+const createInvitation = (tripId, email, role, owner, travelerId) =>
+    issueInvitation(tripId, owner, { email: email.trim().toLowerCase(), role, travelerId });
 
-        const invitationData = invitation.toObject();
+const resendInvitation = (tripId, invitationId, owner) =>
+    issueInvitation(tripId, owner, null, invitationId);
 
-        delete invitationData.token;
+const revokeInvitation = async (trip, invitationId) => {
+    const result = await Invitation.deleteOne({ _id: invitationId, trip, status: "pending" });
+    if (!result.deletedCount) throw ApiError.notFound("Invitation is no longer pending");
+};
 
-        return {
-            invitation: invitationData,
-            token,
-        };
+const lookupInvitation = async (token, userId, session) => {
+    const invitation = await Invitation.findOne({ token: hashToken(token) }).session(session);
+    if (!invitation || !await Trip.exists({ _id: invitation.trip }).session(session)) {
+        throw ApiError.notFound("This invitation is no longer available");
+    }
+    const user = await User.findById(userId).select("email").session(session);
+    if (invitation.email !== user?.email) {
+        throw ApiError.forbidden("Sign in with the email address that received this invitation");
+    }
+    return invitation;
+};
+
+const getInvitation = async (token, userId) => {
+    const { status, trip, role, expiresAt } = await lookupInvitation(token, userId);
+    return { status, trip, role, expiresAt };
+};
+
+const respond = (token, userId, status) => Trip.db.transaction(async (session) => {
+    const current = await lookupInvitation(token, userId, session);
+    const invitation = await Invitation.findOneAndUpdate(
+        { _id: current._id, status: "pending", expiresAt: { $gt: new Date() } },
+        { status }, { session, returnDocument: "after" },
+    );
+    if (!invitation) throw ApiError.conflict("This invitation has expired or was already answered");
+    if (status === "declined") return { invitation };
+
+    const { trip, travelerId, role } = invitation;
+    // Preserve the roster identity when a name-only traveler joins.
+    if (travelerId) await pullTraveler(trip, travelerId, session);
+    const [member] = await TripMember.create([{ _id: travelerId, trip, user: userId, role }], { session });
+    return { member, invitation };
+});
+
+const acceptInvitation = async (token, userId) => {
+    try {
+        return await respond(token, userId, "accepted");
     } catch (error) {
-        if (error.code === 11000) {
-            throw ApiError.conflict(
-                "An invitation has already been sent to this email.",
-            );
-        }
-
+        if (error.code === 11000) throw ApiError.conflict("This account already has access to the trip");
         throw error;
     }
 };
 
-const getInvitation = async (token, userId) => {
-    const hashedToken = hashToken(token);
-
-    const invitation = await tripInvitation.findOne({
-        token: hashedToken,
-    });
-
-    const user = await User.findById(userId);
-
-    if (!invitation) {
-        throw ApiError.notFound("Trip invitation not found");
-    }
-
-    if (!user) {
-        throw ApiError.notFound("User not found");
-    }
-
-    if (invitation.email !== user.email) {
-        throw ApiError.unAuthorized("Unauthorized access");
-    }
-
-    return {
-        status: invitation.status,
-        trip: invitation.trip,
-        role: invitation.role,
-        expiresAt: invitation.expiresAt,
-    };
-};
-
-const acceptInvitation = async (token, userId) => {
-    const hashedToken = hashToken(token);
-    const invitation = await tripInvitation.findOne({ token: hashedToken });
-    const user = await User.findById(userId);
-    const now = Date.now();
-
-    if (!invitation) {
-        throw ApiError.notFound("Trip invitation not found");
-    }
-
-    if (!user) {
-        throw ApiError.notFound("User not found");
-    }
-
-    if (invitation.status === "accepted") {
-        throw ApiError.badRequest("Invitation has already been accepted");
-    }
-
-    if (invitation.expiresAt < now) {
-        throw ApiError.notFound("Trip invitation expired");
-    }
-
-    if (invitation.email !== user.email) {
-        throw ApiError.unAuthorized("Unauthorized access");
-    }
-
-    const membership = {
-        trip: invitation.trip,
-        user: userId,
-        role: invitation.role,
-    };
-
-    if (invitation.travelerId) {
-        try {
-            return await Trip.db.transaction(async (session) => {
-                const updatedInvitation = await tripInvitation.findOneAndUpdate(
-                    { _id: invitation._id, status: "pending", expiresAt: { $gt: new Date() } },
-                    { status: "accepted" },
-                    { session, returnDocument: "after" },
-                );
-                if (!updatedInvitation) throw ApiError.badRequest("Invitation is no longer pending");
-
-                await removeTraveler(invitation.trip, invitation.travelerId, session);
-                // Keep the roster identity when the name-only entry becomes a member.
-                const [member] = await TripMember.create(
-                    [{ ...membership, _id: invitation.travelerId }],
-                    { session },
-                );
-                return { member, invitation: updatedInvitation };
-            });
-        } catch (error) {
-            if (error.code === 11000) throw ApiError.conflict("This account already has access to the trip");
-            throw error;
-        }
-    }
-
-    const member = await TripMember.create(membership);
-
-    const updatedInvitation = await tripInvitation.findByIdAndUpdate(
-        invitation._id,
-        {
-            status: "accepted",
-        },
-        {
-            returnDocument: "after",
-        },
-    );
-
-    return {
-        member,
-        invitation: updatedInvitation,
-    };
-};
-
-const declineInvitation = async (token, userId) => {
-    const hashedToken = hashToken(token);
-    const invitation = await tripInvitation.findOne({ token: hashedToken });
-    const user = await User.findById(userId);
-    const now = Date.now();
-
-    if (!invitation) {
-        throw ApiError.notFound("Trip invitation not found");
-    }
-
-    if (!user) {
-        throw ApiError.notFound("User not found");
-    }
-
-    if (invitation.status === "declined") {
-        throw ApiError.badRequest("Invitation has already been declined");
-    }
-
-    if (invitation.expiresAt < now) {
-        throw ApiError.notFound("Trip invitation expired");
-    }
-
-    if (invitation.email !== user.email) {
-        throw ApiError.unAuthorized("Unauthorized access");
-    }
-
-    const updatedInvitation = await tripInvitation.findOneAndUpdate(
-        { _id: invitation._id, ...(invitation.travelerId && { status: "pending" }) },
-        {
-            status: "declined",
-        },
-        {
-            returnDocument: "after",
-        },
-    );
-    if (!updatedInvitation) throw ApiError.badRequest("Invitation is no longer pending");
-
-    return {
-        invitation: updatedInvitation,
-    };
-};
+const declineInvitation = (token, userId) => respond(token, userId, "declined");
 
 export {
     createTrip,
@@ -435,6 +348,8 @@ export {
     removeTraveler,
     deleteTrip,
     createInvitation,
+    resendInvitation,
+    revokeInvitation,
     getInvitation,
     acceptInvitation,
     declineInvitation,

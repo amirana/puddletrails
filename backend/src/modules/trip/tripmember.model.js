@@ -5,12 +5,12 @@ const tripMemberSchema = new mongoose.Schema(
         trip: {
             type: mongoose.Schema.ObjectId,
             ref: "Trip",
-            require: true,
+            required: true,
         },
         user: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
-            require: true,
+            required: true,
         },
         role: {
             type: String,

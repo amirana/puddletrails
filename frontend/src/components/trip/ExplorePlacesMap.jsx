@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import map from "../../assets/map.webp";
 import { ExternalLink, MapPin, Search } from "lucide-react";
 
 const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim();
@@ -10,17 +11,8 @@ const ExplorePlacesMap = ({ destination, enabled = true }) => {
     const [submittedQuery, setSubmittedQuery] = useState(null);
     const [searchError, setSearchError] = useState("");
     const query = submittedQuery ?? defaultQuery;
-    const searchUrl = useMemo(() => {
-        const params = new URLSearchParams({ api: "1", query });
-        return `https://www.google.com/maps/search/?${params.toString()}`;
-    }, [query]);
-    const embedUrl = useMemo(() => {
-        if (!apiKey) return "";
-        const params = new URLSearchParams({ key: apiKey, q: query, zoom: "12" });
-        return `https://www.google.com/maps/embed/v1/search?${params.toString()}`;
-    }, [query]);
-    const [failedUrl, setFailedUrl] = useState("");
-    const mapError = failedUrl === embedUrl;
+    const searchUrl = `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query })}`;
+    const [attempt, setAttempt] = useState(0);
 
     const handleSearch = (event) => {
         event.preventDefault();
@@ -31,22 +23,16 @@ const ExplorePlacesMap = ({ destination, enabled = true }) => {
         }
         setSearchError("");
         setSubmittedQuery(nextQuery);
+        setAttempt(value => value + 1);
     };
 
     return (
         <section aria-labelledby="explore-places-title" className="rounded-[24px] border border-[#eae2d9] bg-white p-[24px] phone:p-[16px]">
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                    <span aria-hidden="true" className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FFF0DF] text-[#C94F46]">
-                        <MapPin className="h-5 w-5" />
-                    </span>
-                    <div>
-                        <h3 id="explore-places-title" className="font-scoutie text-[23px] font-extrabold text-[#342019]">Explore places</h3>
-                    </div>
-                </div>
-                <a href={searchUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#9B4A3E] transition hover:bg-[#FFF2E8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9573F]">
-                    Open Google Maps <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
+            <div className="mb-4 flex items-center gap-3">
+                <span aria-hidden="true" className="grid size-10 place-items-center rounded-2xl bg-[#fff0df] text-[#c94f46]">
+                    <MapPin className="size-5" />
+                </span>
+                <h3 id="explore-places-title" className="font-scoutie text-[23px] font-extrabold text-[#342019]">Explore places</h3>
             </div>
 
             <form
@@ -73,35 +59,88 @@ const ExplorePlacesMap = ({ destination, enabled = true }) => {
             </form>
             {searchError && <p id="explore-places-search-error" className="-mt-2 mb-4 text-sm font-medium text-[#B23D32]" role="alert">{searchError}</p>}
 
-            {!apiKey ? (
-                <div className="flex min-h-28 flex-col items-start justify-center gap-2 rounded-2xl bg-[#FFF8EF] px-5 py-4 text-sm text-[#65554D]">
-                    <p className="font-semibold text-[#51443E]">The map isn’t configured yet.</p>
-                    <p>Add <code className="rounded bg-white px-1.5 py-0.5 text-xs">VITE_GOOGLE_MAPS_API_KEY</code> to the frontend environment and rebuild to show the embedded map.</p>
-                    <a href={searchUrl} target="_blank" rel="noreferrer" className="font-bold text-[#C94F46] underline-offset-4 hover:underline">Explore this area in Google Maps</a>
-                </div>
-            ) : mapError ? (
-                <div className="flex min-h-28 flex-col items-start justify-center gap-2 rounded-2xl bg-[#FFF8EF] px-5 py-4 text-sm text-[#65554D]" role="status">
-                    <p className="font-semibold text-[#51443E]">The embedded map couldn’t be displayed.</p>
-                    <a href={searchUrl} target="_blank" rel="noreferrer" className="font-bold text-[#C94F46] underline-offset-4 hover:underline">Continue in Google Maps</a>
-                </div>
-            ) : enabled ? (
-                <>
-                    <iframe
-                        title={`Explore places: ${query}`}
-                        src={embedUrl}
-                        loading="lazy"
-                        referrerPolicy="strict-origin-when-cross-origin"
-                        allowFullScreen
-                        onError={() => setFailedUrl(embedUrl)}
-                        className="block h-[340px] w-full rounded-2xl border border-[#E9D9CA] bg-[#F5EFE8] sm:h-[420px]"
-                    />
-                    <p className="mt-2 text-xs text-[#8C7D74]">Map not showing? <a href={searchUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#9B4A3E] underline-offset-4 hover:underline">Open the search in Google Maps</a>.</p>
-                </>
-            ) : (
-                <div aria-hidden="true" className="h-[340px] w-full rounded-2xl bg-[#F5EFE8] sm:h-[420px]" />
-            )}
+            {enabled && <MapPreview key={attempt} query={query} searchUrl={searchUrl} onRetry={() => setAttempt(value => value + 1)} />}
         </section>
     );
 };
+
+function MapPreview({ query, searchUrl, onRetry }) {
+    const container = useRef(null);
+    const [status, setStatus] = useState(apiKey ? "waiting" : "failed");
+
+    useEffect(() => {
+        if (!apiKey) return;
+        const controller = new AbortController();
+        const fail = () => setStatus("failed");
+        const observer = new IntersectionObserver(async ([entry]) => {
+            if (!entry.isIntersecting) return;
+            observer.disconnect();
+            try {
+                const response = await fetch("/api/map-status", {
+                    referrerPolicy: "origin",
+                    signal: AbortSignal.any([controller.signal, AbortSignal.timeout(7000)]),
+                });
+                const { available } = await response.json();
+                if (!controller.signal.aborted && navigator.onLine) setStatus(response.ok && available ? "loading" : "failed");
+                else fail();
+            } catch {
+                if (!controller.signal.aborted) fail();
+            }
+        }, { rootMargin: "300px" });
+        observer.observe(container.current);
+        window.addEventListener("offline", fail);
+        return () => {
+            controller.abort();
+            observer.disconnect();
+            window.removeEventListener("offline", fail);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (status !== "loading") return;
+        const timeout = setTimeout(() => setStatus("failed"), 12000);
+        return () => clearTimeout(timeout);
+    }, [status]);
+
+    const params = new URLSearchParams({ key: apiKey, q: query, zoom: "12" });
+    return (
+        <div ref={container}>
+            {status === "failed" ? (
+                <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl bg-[#fffbf2] px-4 py-7 text-center">
+                    <img src={map} alt="" className="mb-3 size-[64px] -rotate-6" />
+                    <div role="status">
+                        <h4 className="font-scoutie text-[22px] font-extrabold text-[#342019]">Map preview unavailable</h4>
+                        <p className="mt-2 text-[15px] text-[#65554d]">Open your search in Google Maps to keep exploring.</p>
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[14px] font-bold">
+                        <a href={searchUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#ffe5da] px-4 text-[#943528] transition-colors hover:bg-[#ffd7c6]">
+                            Open Google Maps <ExternalLink size={15} aria-hidden="true" />
+                        </a>
+                        {apiKey && <button type="button" onClick={onRetry} className="min-h-[44px] px-2 text-[#65554d] hover:underline">Try again</button>}
+                    </div>
+                </div>
+            ) : (
+                <>
+                    <div className="relative grid h-[340px] place-items-center overflow-hidden rounded-2xl border border-[#eae2d9] bg-[#fffbf2] sm:h-[420px]">
+                        {status !== "ready" && <p role="status" className="absolute text-[15px] text-[#65554d]">Loading map…</p>}
+                        {status !== "waiting" && (
+                            <iframe
+                                title={`Explore places: ${query}`}
+                                src={`https://www.google.com/maps/embed/v1/search?${params}`}
+                                referrerPolicy="strict-origin-when-cross-origin"
+                                allowFullScreen
+                                onLoad={() => setStatus("ready")}
+                                className={`relative block size-full ${status === "ready" ? "" : "invisible"}`}
+                            />
+                        )}
+                    </div>
+                    <a href={searchUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-[44px] items-center gap-2 text-[14px] font-bold text-[#943528] hover:underline">
+                        Open Google Maps <ExternalLink size={15} aria-hidden="true" />
+                    </a>
+                </>
+            )}
+        </div>
+    );
+}
 
 export default ExplorePlacesMap;

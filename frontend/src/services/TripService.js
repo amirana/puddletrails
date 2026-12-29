@@ -34,6 +34,12 @@ export const removeTraveler = (tripId, travelerId, session) =>
 export const sendInvitation = (tripId, email, role, session, travelerId) =>
     session.request(`/api/trips/${tripId}/invitations`, { method: "POST", body: JSON.stringify({ email, role, travelerId }) });
 
+export const resendInvitation = (tripId, id, session) =>
+    session.request(`/api/trips/${tripId}/invitations/${id}/resend`, { method: "POST" });
+
+export const revokeInvitation = (tripId, id, session) =>
+    session.request(`/api/trips/${tripId}/invitations/${id}`, { method: "DELETE" });
+
 export const getInvitation = (token, session) =>
     session.request(`/api/trips/invitations/${token}`);
 
