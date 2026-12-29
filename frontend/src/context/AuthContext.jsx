@@ -1,11 +1,19 @@
+import { useLocation } from "react-router-dom";
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import * as auth from "../services/authService.js";
 import { createSession, restoreSession } from "../services/session.js";
 import SessionDialog from "../components/SessionDialog.jsx";
-import posthog, { isPostHogConfigured } from "../services/posthog.js";
+import posthog, { isPostHogConfigured, startAnalytics } from "../services/posthog.js";
 import posthogLogger from "../services/posthogLogger.js";
 
 const AuthContext = createContext();
+
+function identify(user) {
+    posthog.identify(user._id, {
+        email: user.email,
+        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || undefined,
+    });
+}
 
 function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
@@ -15,6 +23,11 @@ function AuthProvider({ children }) {
     const current = useRef(null);
     const restoreStarted = useRef(false);
 
+    const location = useLocation();
+    useEffect(() => {
+        if (startAnalytics() && user) identify(user);
+    }, [location, user]);
+
     const startSession = useCallback(({ user, accessToken }) => {
         current.current?.close();
         const next = createSession(accessToken, user._id, () =>
@@ -23,12 +36,7 @@ function AuthProvider({ children }) {
         current.current = next;
         setSession(next);
         setUser(user);
-        if (isPostHogConfigured) {
-            posthog.identify(user._id, {
-                email: user.email,
-                name: [user.firstName, user.lastName].filter(Boolean).join(" ") || undefined,
-            });
-        }
+        if (isPostHogConfigured) identify(user);
     }, []);
 
     useEffect(() => {

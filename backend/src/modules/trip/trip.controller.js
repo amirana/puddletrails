@@ -105,6 +105,11 @@ const revokeInvitation = async (req, res) => {
     ApiResponse.ok(res, "Invitation revoked");
 };
 
+export const resolveInvitation = async (req, res) => {
+    const reference = await tripService.resolveInvitation(req.body?.token);
+    ApiResponse.ok(res, "Invitation located", reference);
+};
+
 const getInvitation = async (req, res) => {
     const invitation = await tripService.getInvitation(
         req.params.token,

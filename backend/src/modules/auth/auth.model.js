@@ -52,6 +52,7 @@ const userSchema = new mongoose.Schema(
             type: Boolean,
             default: false,
         },
+        verificationInvitation: { type: mongoose.Schema.Types.ObjectId, select: false },
         verificationToken: {
             type: String,
             select: false, // do not want to return the field while creating an object

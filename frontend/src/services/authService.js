@@ -18,13 +18,13 @@ const register = async (data) => {
     return result;
 };
 
-const resendVerificationEmail = async (email) => {
+const resendVerificationEmail = async (email, invitationId) => {
     const response = await fetch(
         `${import.meta.env.VITE_API_URL}/api/auth/resend-verification`,
         {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email }),
+            body: JSON.stringify({ email, invitationId }),
         },
     );
     const result = await response.json();

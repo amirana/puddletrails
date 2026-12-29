@@ -24,7 +24,7 @@ const ResetPassword = () => {
             await resetPassword(token, { password });
             setPasswordReset(true);
         } catch (error) {
-            setSubmitError(error.message || "Unable to reset your password.");
+            setSubmitError(error.message === "Invalid or expired reset token" ? error.message : "We couldn’t reset your password. Please try again.");
         }
     };
 

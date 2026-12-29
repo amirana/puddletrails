@@ -1,3 +1,5 @@
+import { invitationContext } from "../../services/invitation.js";
+import { useLocation } from "react-router-dom";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { MailCheck } from "lucide-react";
@@ -6,6 +8,7 @@ import AuthLayout, { AuthHeading, AuthStatus, EmailField, AuthForm } from "./Aut
 import posthogLogger from "../../services/posthogLogger.js";
 
 const ForgotPassword = () => {
+    const { invitationId } = invitationContext(useLocation().search);
     const [submitError, setSubmitError] = useState("");
     const [emailSent, setEmailSent] = useState(false);
     const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ mode: "onTouched" });
@@ -13,13 +16,13 @@ const ForgotPassword = () => {
     const onSubmit = async (data) => {
         setSubmitError("");
         try {
-            await forgotPassword(data);
+            await forgotPassword({ ...data, invitationId });
             posthogLogger.info("password reset request completed", {
                 operation: "password_reset_request",
             });
             setEmailSent(true);
-        } catch (error) {
-            setSubmitError(error.message || "Unable to send the reset email.");
+        } catch {
+            setSubmitError("We couldn’t send the reset link. Check your email address and try again.");
         }
     };
 

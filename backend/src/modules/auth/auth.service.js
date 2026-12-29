@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import Invitation from "../trip/tripinvitation.model.js";
 import PendingTrip from "../trip/pending-trip.model.js";
 import { saveDraft, validateDraft } from "../trip/import-trip.service.js";
 import crypto from "crypto";
@@ -20,32 +21,30 @@ import { uploadOnCloudinary } from "../../common/utils/cloudinary.js";
 const hashToken = (token) =>
     crypto.createHash("sha256").update(token).digest("hex");
 
-const deliverVerificationEmail = async (user) => {
+async function matchingInvitation(email, id) {
+    if (id && await Invitation.exists({ _id: id, email })) return id;
+}
+
+const deliverVerificationEmail = async (user, invitationId) => {
     const { rawToken, hashedToken } = generateResetToken();
+    const reference = await matchingInvitation(user.email, invitationId) || user.verificationInvitation;
+    user.verificationInvitation = reference;
     user.verificationToken = hashedToken;
     user.verificationEmailSentAt = new Date();
     await user.save({ validateBeforeSave: false });
 
     try {
-        await sendVerificationEmail(user.email, rawToken);
+        await sendVerificationEmail(user.email, rawToken, reference);
         return true;
-    } catch (error) {
-        // Keep the account so the user can retry, but log enough SMTP metadata
-        // to diagnose provider/configuration errors without logging credentials.
-        console.error("Failed to send verification email", {
-            email: user.email,
-            code: error.code,
-            responseCode: error.responseCode,
-            command: error.command,
-            message: error.message,
-        });
+    } catch {
+        console.error("Failed to send verification email");
         user.verificationEmailSentAt = undefined;
         await user.save({ validateBeforeSave: false });
         return false;
     }
 };
 
-const register = async ({ firstName, lastName, email, password, guestTrip }) => {
+const register = async ({ firstName, lastName, email, password, guestTrip, invitationId }) => {
     // user registration
     const existing = await User.findOne({ email });
 
@@ -65,19 +64,20 @@ const register = async ({ firstName, lastName, email, password, guestTrip }) => 
         : await User.create(fields);
 
     user.$session(null);
-    const verificationEmailSent = await deliverVerificationEmail(user);
+    const verificationEmailSent = await deliverVerificationEmail(user, invitationId);
 
     const userObj = user.toObject();
     delete userObj.password;
     delete userObj.verificationToken;
+    delete userObj.verificationInvitation;
     delete userObj._id;
 
     return { ...userObj, verificationEmailSent, guestTripSaved: Boolean(guestTrip) };
 };
 
-const resendVerificationEmail = async (email) => {
+const resendVerificationEmail = async (email, invitationId) => {
     const user = await User.findOne({ email }).select(
-        "+verificationToken +verificationEmailSentAt",
+        "+verificationToken +verificationEmailSentAt +verificationInvitation",
     );
 
     // Keep the response indistinguishable for missing and already verified
@@ -86,7 +86,7 @@ const resendVerificationEmail = async (email) => {
     const sentAt = user.verificationEmailSentAt?.getTime();
     if (sentAt && Date.now() - sentAt < 60_000) return;
 
-    await deliverVerificationEmail(user);
+    await deliverVerificationEmail(user, invitationId);
 };
 
 const login = async ({ email, password }) => {
@@ -152,7 +152,7 @@ const logout = async (userId, token) => {
     );
 };
 
-const forgotPassword = async (email) => {
+const forgotPassword = async (email, invitationId) => {
     const user = await User.findOne({ email });
 
     if (!user)
@@ -166,9 +166,9 @@ const forgotPassword = async (email) => {
     await user.save();
 
     try {
-        await sendResetPasswordEmail(email, rawToken);
-    } catch (err) {
-        console.error("Failed to send reset email:", err.message);
+        await sendResetPasswordEmail(email, rawToken, await matchingInvitation(email, invitationId));
+    } catch {
+        throw new ApiError(502, "Could not send the reset link. Please try again.");
     }
 };
 
@@ -212,7 +212,7 @@ const verifyEmail = async (token) => {
             { _id: user._id, verificationToken },
             {
                 $set: { isVerified: true, ...(draft && { verifiedGuestId: draft.id }) },
-                $unset: { verificationToken: 1 },
+                $unset: { verificationToken: 1, verificationInvitation: 1 },
             },
             { session },
         );

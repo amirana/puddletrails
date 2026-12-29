@@ -22,8 +22,8 @@ export default function SessionDialog({ user, onResume, onSignOut }) {
             const { data } = await login({ email: user.email, password });
             if (data.user._id !== user._id) throw new Error("Please sign in to the original account.");
             onResume(data.accessToken);
-        } catch (err) {
-            setError(err.message);
+        } catch {
+            setError("We couldn’t resume your session. Check your password and connection, then try again.");
             setBusy(false);
         }
     }

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, CircleAlert, LoaderCircle } from "lucide-react";
-import { useParams } from "react-router-dom";
+import { invitationContext } from "../../services/invitation.js";
+import { useLocation, useParams } from "react-router-dom";
 import AuthLayout, { AuthStatus } from "./AuthLayout.jsx";
 
 const VerifyEmail = () => {
     const { token } = useParams();
+    const { invitationId } = invitationContext(useLocation().search);
     const [status, setStatus] = useState("loading");
     const [message, setMessage] = useState("");
     const verificationAttempted = useRef(false);
@@ -14,9 +16,9 @@ const VerifyEmail = () => {
             if (verificationAttempted.current) return;
             verificationAttempted.current = true;
 
-            if (!token) {
+            if (!/^[a-f0-9]{64}$/.test(token)) {
                 setStatus("error");
-                setMessage("This verification link is missing its token.");
+                setMessage("Please check the link in your latest email.");
                 return;
             }
 
@@ -27,21 +29,22 @@ const VerifyEmail = () => {
                 const result = await response.json();
 
                 if (!response.ok) {
-                    throw new Error(
-                        result.message || "Email verification failed.",
-                    );
+                    setMessage("This link may have expired or already been used. Try logging in or request a fresh link from the login page.");
+                    setStatus("error");
+                    return;
                 }
-
-                setMessage(result.data?.guestTripImported ? "Your trip is saved. Log in on any device to keep planning." : "Your email is confirmed. Log in to start planning with your crew.");
+                const saved = result.data?.guestTripImported;
+                setMessage((saved ? "Your trip is saved. " : "Your email is confirmed. ") +
+                    (invitationId ? "Log in to review your invitation." : "Log in to start planning with your crew."));
                 setStatus("success");
-            } catch (error) {
+            } catch {
                 setStatus("error");
-                setMessage(error.message || "We couldn't verify your email.");
+                setMessage("We couldn’t confirm your email. Refresh to retry, or try logging in if you’ve already verified.");
             }
         };
 
         verifyEmail();
-    }, [token]);
+    }, [token, invitationId]);
 
     return (
         <AuthLayout signup>
@@ -55,10 +58,7 @@ const VerifyEmail = () => {
                 </AuthStatus>
             ) : (
                 <AuthStatus icon={CircleAlert} error title="Email not" accent="verified." action="Go to log in">
-                    {message === "Invalid or expired verification token"
-                        ? "This verification link is invalid or has expired."
-                        : message}{" "}
-                    You can request a fresh verification link from the login page.
+                    {message}
                 </AuthStatus>
             )}
         </AuthLayout>

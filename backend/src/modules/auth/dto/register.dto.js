@@ -7,6 +7,7 @@ class RegisterDto extends BaseDto {
         guestTrip: ImportTripDto.schema.optional(),
         firstName: Joi.string().trim().min(2).max(50).required(),
         lastName: Joi.string().trim().min(2).max(50).required(),
+        invitationId: Joi.string().pattern(/^[a-f0-9]{24}$/),
         email: Joi.string().email().lowercase().required(),
         password: Joi.string()
             .min(8)

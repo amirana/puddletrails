@@ -1,210 +1,147 @@
-import { useContext, useEffect, useState } from "react";
-import { Plane } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { CircleAlert, LoaderCircle } from "lucide-react";
 import AuthContext from "../../context/AuthContext.jsx";
-import AppHeader from "../../components/layout/AppHeader.jsx";
-import Footer from "../../components/layout/Footer.jsx";
-import {
-    acceptInvitation as acceptInvitationService,
-    declineInvitation as declineInvitationService,
-    getInvitation as getInvitationService,
-} from "../../services/TripService.js";
+import { buttonStyles } from "../../components/ui/buttonStyles.js";
+import { acceptInvitation, declineInvitation, getInvitation } from "../../services/TripService.js";
+import { invitationLink, resolveInvitation } from "../../services/invitation.js";
+import AuthLayout, { AuthHeading, AuthStatus } from "../auth/AuthLayout.jsx";
 
-const Invitation = () => {
-    const { token } = useParams();
-    const { authLoading, session } = useContext(AuthContext);
+const primary = buttonStyles({ size: "form", className: "mt-7 w-full" });
+const secondary = "auth-link mt-4 block min-h-11 w-full text-center font-bold disabled:opacity-50";
+
+export default function Invitation() {
+    const { pathname, search, hash } = useLocation();
+    const { "*": id } = useParams();
+    const token = invitationLink(pathname, hash, search);
+    const { user, authLoading, session } = useContext(AuthContext);
+    const [attempt, setAttempt] = useState(0);
+    const retry = () => setAttempt(value => value + 1);
+
+    let content;
+    if (token) content = <Exchange key={`${token}-${attempt}`} token={token} retry={retry} />;
+    else if (!/^[a-f0-9]{24}$/.test(id)) content = <Unavailable />;
+    else if (authLoading) content = <Loading />;
+    else if (!session) content = <Navigate replace to={`/login?invite=${id}`} />;
+    else content = <Review key={`${id}-${user._id}-${attempt}`} id={id} retry={retry} />;
+
+    return <AuthLayout signup>{content}</AuthLayout>;
+}
+
+function Loading() {
+    return <AuthStatus icon={LoaderCircle} loading title="Checking your" accent="invitation…">
+        We’re getting your trip details.
+    </AuthStatus>;
+}
+
+function Unavailable({ retry }) {
+    const { user } = useContext(AuthContext);
+    if (retry) return <>
+        <AuthHeading title="Connection" accent="lost.">We couldn’t confirm the invitation status. Check your connection and try again.</AuthHeading>
+        <button className={primary} onClick={retry}>Check again</button>
+    </>;
+    return <AuthStatus icon={CircleAlert} error title="Invitation" accent="unavailable."
+        to={user ? "/dashboard" : "/"} action={user ? "Go to dashboard" : "Go home"}>
+        This link is incomplete or no longer active. Check your latest invitation email or ask the trip owner for a new link.
+    </AuthStatus>;
+}
+
+function Exchange({ token, retry }) {
+    const [result, setResult] = useState(null);
+    const request = useRef(null);
+    useEffect(() => {
+        let active = true;
+        request.current ??= resolveInvitation(token);
+        request.current.then(id => {
+            if (active) setResult({ id });
+        }).catch(() => {
+            if (active) setResult({ failed: true });
+        });
+        return () => { active = false; };
+    }, [token]);
+    if (!result) return <Loading />;
+    if (!result.id) return <Unavailable retry={result.failed ? retry : undefined} />;
+    return <Navigate replace to={`/invitations/${result.id}`} />;
+}
+
+function Review({ id, retry }) {
+    const { session, logout } = useContext(AuthContext);
     const navigate = useNavigate();
-
-    const [invitation, setInvitation] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [actionLoading, setActionLoading] = useState(false);
+    const [details, setDetails] = useState({ status: "loading" });
+    const [busy, setBusy] = useState("");
     const [error, setError] = useState("");
+    const active = useRef(false);
 
     useEffect(() => {
-        if (authLoading) return;
-
-        if (!session) {
-            const redirect = encodeURIComponent(`/invitations/${token}`);
-            navigate(`/login?redirect=${redirect}`, { replace: true });
-            return;
-        }
-
         let cancelled = false;
+        active.current = true;
+        getInvitation(id, session).then(({ data }) => {
+            if (!cancelled) setDetails(data);
+        }).catch(({ status }) => {
+            if (!cancelled) setDetails({ status: status === 403 ? "wrong" : status === 404 ? "missing" : "failed" });
+        });
+        return () => { cancelled = true; active.current = false; };
+    }, [id, session]);
 
-        const loadInvitation = async () => {
-            setLoading(true);
-            setInvitation(null);
-            setError("");
-
-            try {
-                const result = await getInvitationService(token, session);
-                if (!cancelled) setInvitation(result.data);
-            } catch (loadError) {
-                if (!cancelled) setError(loadError.message);
-            } finally {
-                if (!cancelled) setLoading(false);
+    async function respond(action) {
+        if (busy) return;
+        setBusy(action);
+        setError("");
+        try {
+            if (action === "switch") {
+                await logout();
+            } else if (action === "accept") {
+                const { data } = await acceptInvitation(id, session);
+                if (active.current) navigate(`/trips/${data.member.trip}`, { replace: true });
+            } else {
+                await declineInvitation(id, session);
+                if (active.current) setDetails({ ...details, status: "declined" });
             }
-        };
-
-        loadInvitation();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [authLoading, session, token, navigate]);
-
-    const handleAccept = async () => {
-        setActionLoading(true);
-        setError("");
-
-        try {
-            const result = await acceptInvitationService(token, session);
-            navigate(`/trips/${result.data.member.trip}`);
-        } catch (actionError) {
-            setError(actionError.message);
-            setActionLoading(false);
-        }
-    };
-
-    const handleDecline = async () => {
-        setActionLoading(true);
-        setError("");
-
-        try {
-            await declineInvitationService(token, session);
-            setInvitation((current) => ({ ...current, status: "declined" }));
-        } catch (actionError) {
-            setError(actionError.message);
+        } catch (failure) {
+            if (!active.current) return;
+            if (action === "switch") setError("We couldn’t sign you out. Please try again.");
+            else if ([403, 404, 409].includes(failure.status)) retry();
+            else setDetails({ status: "failed" });
         } finally {
-            setActionLoading(false);
+            if (active.current) setBusy("");
         }
-    };
-
-    const hasExpired =
-        invitation?.status === "pending" &&
-        invitation.expiresAt &&
-        new Date(invitation.expiresAt) <= new Date();
-    const status = hasExpired ? "expired" : invitation?.status;
-
-    let statusContent;
-    if (loading || authLoading) {
-        statusContent = (
-            <p className="text-sm text-[#786A62]" role="status">
-                Loading invitation…
-            </p>
-        );
-    } else if (error && !invitation) {
-        statusContent = (
-            <p
-                className="rounded-xl bg-[#FFF0ED] px-4 py-3 text-sm text-[#A33128]"
-                role="alert"
-            >
-                {error}
-            </p>
-        );
-    } else if (status === "pending") {
-        statusContent = (
-            <>
-                <p className="text-sm leading-6 text-[#65554D] sm:text-base sm:leading-7">
-                    You have been invited as a{" "}
-                    <strong>{invitation.role}</strong>. Accept to join the trip,
-                    or decline the invitation.
-                </p>
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                    <button
-                        type="button"
-                        onClick={handleAccept}
-                        disabled={actionLoading}
-                        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#E9573F] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#CF4937] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#29201D] disabled:cursor-wait disabled:opacity-60"
-                    >
-                        {actionLoading ? "Updating…" : "Accept invitation"}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleDecline}
-                        disabled={actionLoading}
-                        className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#E9D9CA] bg-white px-6 py-3 text-sm font-bold text-[#65554D] transition hover:bg-[#FFF6EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9573F] disabled:cursor-wait disabled:opacity-60"
-                    >
-                        Decline
-                    </button>
-                </div>
-            </>
-        );
-    } else if (status === "accepted") {
-        statusContent = (
-            <>
-                <p className="text-sm leading-6 text-[#65554D] sm:text-base sm:leading-7">
-                    You have already accepted this invitation. You can open the
-                    trip now.
-                </p>
-                <Link
-                    to={`/trips/${invitation.trip}`}
-                    className="mt-6 inline-flex min-h-12 items-center justify-center rounded-full bg-[#E9573F] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#CF4937] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#29201D]"
-                >
-                    Go to trip
-                </Link>
-            </>
-        );
-    } else if (status === "declined") {
-        statusContent = (
-            <p className="text-sm leading-6 text-[#65554D] sm:text-base sm:leading-7">
-                This invitation was declined. Ask the trip owner to send you a
-                new invitation if you change your mind.
-            </p>
-        );
-    } else if (status === "expired") {
-        statusContent = (
-            <p className="text-sm leading-6 text-[#65554D] sm:text-base sm:leading-7">
-                This invitation has expired. Ask the trip owner to send a new
-                one.
-            </p>
-        );
-    } else if (!error) {
-        statusContent = (
-            <p className="text-sm leading-6 text-[#65554D] sm:text-base sm:leading-7">
-                We couldn’t determine the status of this invitation.
-            </p>
-        );
     }
 
-    return (
-        <div className="flex min-h-screen flex-col bg-[#FFFCF7] font-copy text-[#29201D]">
-            <AppHeader />
-            <main className="flex flex-1 items-center px-4 py-8 sm:px-8 sm:py-12">
-                <section className="mx-auto w-full max-w-2xl overflow-hidden rounded-[1.75rem] border border-[#E9D9CA] bg-white shadow-[0_20px_60px_rgba(41,32,29,0.08)]">
-                    <div className="bg-[#FFF2E0] px-6 py-7 sm:px-10 sm:py-9">
-                        <span className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFD34E] text-[#29201D]">
-                            <Plane className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                        <p className="font-label text-xs font-bold uppercase tracking-[0.12em] text-[#9B4A3E]">
-                            PuddleTrails invitation
-                        </p>
-                        <h1 className="mb-0 mt-3 !text-3xl font-black leading-tight tracking-tight text-[#29201D] sm:!text-4xl">
-                            {status === "accepted"
-                                ? "You’re already part of the trip"
-                                : status === "declined"
-                                  ? "Invitation declined"
-                                  : status === "expired"
-                                    ? "Invitation expired"
-                                    : "You’ve been invited to a trip"}
-                        </h1>
-                    </div>
-                    <div className="px-6 py-6 sm:px-10 sm:py-8">
-                        {statusContent}
-                        {error && invitation && (
-                            <p
-                                className="mt-4 rounded-xl bg-[#FFF0ED] px-4 py-3 text-sm text-[#A33128]"
-                                role="alert"
-                            >
-                                {error}
-                            </p>
-                        )}
-                    </div>
-                </section>
-            </main>
-            <Footer />
-        </div>
-    );
-};
-
-export default Invitation;
+    const { title, role, status, trip } = details;
+    if (status === "loading") return <Loading />;
+    if (status === "wrong") return <>
+        <AuthHeading title="Try another" accent="account.">
+            This invitation was sent to a different email address. Switch accounts and log in or sign up with the address that received it.
+        </AuthHeading>
+        {error && <p role="alert" className="mt-3 text-[#a33128]">{error}</p>}
+        <button className={primary} disabled={!!busy} onClick={() => respond("switch")}>
+            {busy ? "Signing out…" : "Switch accounts"}
+        </button>
+        <Link className={secondary} to="/dashboard">Stay on this account</Link>
+    </>;
+    if (status === "accepted" || status === "declined" || status === "expired") {
+        const accepted = status === "accepted";
+        return <div role="status">
+            <AuthHeading title={accepted ? "You’re already" : "Invitation"} accent={accepted ? "in!" : status + "."}>
+                {accepted ? <>You’re part of <strong className="wrap-anywhere">{title}</strong>.</>
+                    : status === "expired" ? "This link has expired. Ask the trip owner for a new invitation."
+                    : "You declined this invitation. If you change your mind, ask the trip owner for a new one."}
+            </AuthHeading>
+            <Link className={primary} to={accepted ? `/trips/${trip}` : "/dashboard"}>
+                {accepted ? "Open trip" : "Go to dashboard"}
+            </Link>
+        </div>;
+    }
+    if (status !== "pending") return <Unavailable retry={status === "failed" ? retry : undefined} />;
+    return <>
+        <AuthHeading title="You’re" accent="invited!">
+            Join <strong className="wrap-anywhere">{title}</strong> as {role === "editor" ? "an editor to help plan the trip" : "a viewer to follow the plans"}.
+        </AuthHeading>
+        <button className={primary} disabled={!!busy} onClick={() => respond("accept")}>
+            {busy === "accept" ? "Joining…" : "Accept invitation"}
+        </button>
+        <button className={secondary} disabled={!!busy} onClick={() => respond("decline")}>
+            {busy === "decline" ? "Declining…" : "Decline invitation"}
+        </button>
+    </>;
+}

@@ -1,3 +1,5 @@
+import { invitationContext } from "../../services/invitation.js";
+import { useLocation } from "react-router-dom";
 import { getGuestTrip, linkGuestTrip, signupSnapshot } from "../../services/guestTrip.js";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -8,6 +10,7 @@ import AuthLayout, { AuthHeading, AuthField, AuthForm, AuthStatus, AuthSwitch, E
 
 const Signup = () => {
     const { register, handleSubmit, getValues, formState: { errors, isSubmitting } } = useForm({ mode: "onTouched" });
+    const { invitationId } = invitationContext(useLocation().search);
     const [submitError, setSubmitError] = useState("");
     const [verificationEmailSent, setVerificationEmailSent] = useState(null);
 
@@ -23,7 +26,7 @@ const Signup = () => {
         setSubmitError("");
         try {
             const guestTrip = saveTrip && guest ? await signupSnapshot(guest.id) : undefined;
-            const result = await registerUser({ ...data, guestTrip });
+            const result = await registerUser({ ...data, guestTrip, invitationId });
             if (guestTrip) {
                 const saved = Boolean(result.data?.guestTripSaved);
                 setStaged(saved);
@@ -36,7 +39,7 @@ const Signup = () => {
             }
             setVerificationEmailSent(Boolean(result.data?.verificationEmailSent));
         } catch (error) {
-            setSubmitError(error.message || "Registration failed.");
+            setSubmitError(error.message === "Email already exists" ? "Email already exists. Log in or request a new verification link." : "We couldn’t create your account. Check your details and try again.");
         }
     };
 
@@ -45,11 +48,12 @@ const Signup = () => {
             <AuthLayout signup>
                 <AuthStatus icon={MailCheck} title={verificationEmailSent ? "Check your" : "Account"}
                     accent={verificationEmailSent ? "inbox!" : "created."}
-                    extra={!verificationEmailSent && <ResendVerification getValues={getValues} />}>
+                    extra={<ResendVerification getValues={getValues} />}>
                     {!verificationEmailSent
                         ? "Your account is ready, but we couldn't send the verification email. Request a fresh link below."
                         : staged
                             ? "Open the link on any device within 7 days to verify your email and save your trip."
+                            : invitationId ? "Verify your email on any device, then log in to review your invitation."
                             : "We sent you a verification link. Tap it to finish signing up and get your trip on the map."}
                 </AuthStatus>
             </AuthLayout>
@@ -58,7 +62,7 @@ const Signup = () => {
 
     return (
         <AuthLayout signup>
-            <AuthHeading title="Join the" accent="crew.">{guest ? "Verify your email on any device to save your trip." : "Create an account to plan your first trip together."}</AuthHeading>
+            <AuthHeading title="Join the" accent="crew.">{invitationId ? "Use the email address that received your invitation." : guest ? "Verify your email on any device to save your trip." : "Create an account to plan your first trip together."}</AuthHeading>
             <AuthForm onSubmit={handleSubmit(onSubmit)} error={submitError} submitting={isSubmitting}
                 signup action="Create my account" pending="Making your account…" resend={submitError.toLowerCase().includes("email already exists") && getValues}>
                 <div className="grid grid-cols-2 gap-[14px]">
@@ -66,13 +70,13 @@ const Signup = () => {
                         {...register("firstName", {
                             required: "First name is required.",
                             minLength: { value: 2, message: "First name must be at least 2 characters." },
-                            maxLength: { value: 80, message: "Use at most 80 characters." },
+                            maxLength: { value: 50, message: "Use at most 50 characters." },
                         })} />
                     <AuthField label="Last name" autoComplete="family-name" error={errors.lastName}
                         {...register("lastName", {
                             required: "Last name is required.",
                             minLength: { value: 2, message: "Last name must be at least 2 characters." },
-                            maxLength: { value: 80, message: "Use at most 80 characters." },
+                            maxLength: { value: 50, message: "Use at most 50 characters." },
                         })} />
                 </div>
                 <EmailField register={register} error={errors.email} />

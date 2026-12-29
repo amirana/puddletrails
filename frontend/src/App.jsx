@@ -66,7 +66,7 @@ function App() {
                     </ProtectedRoute>
                 }
             ></Route>
-            <Route path="/invitations/:token" element={<Invitation />}></Route>
+            <Route path="/invitations/*" element={<Invitation />}></Route>
             <Route path="/privacy" element={<PrivacyPolicy />}></Route>
         </Routes>
         </Suspense>

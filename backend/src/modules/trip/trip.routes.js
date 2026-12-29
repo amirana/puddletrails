@@ -45,6 +45,7 @@ import ImportTripDto from "./dto/import-trip.dto.js";
 
 const tripRoute = Router();
 
+tripRoute.post("/invitations/resolve", tripController.resolveInvitation);
 tripRoute.post("/import", authenticate, validate(ImportTripDto), tripController.importGuestTrip);
 
 tripRoute.get(

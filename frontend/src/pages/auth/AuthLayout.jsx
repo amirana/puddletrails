@@ -1,6 +1,7 @@
+import { invitationContext } from "../../services/invitation.js";
 import { useState } from "react";
 import { resendVerificationEmail } from "../../services/authService.js";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { buttonStyles } from "../../components/ui/buttonStyles.js";
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
 import BrandLink from "../../components/layout/BrandLink.jsx";
@@ -87,10 +88,11 @@ export function EmailField({ register, error }) {
 }
 
 export function AuthSwitch({ signup = false }) {
+    const { query } = invitationContext(useLocation().search);
     return (
         <p className="mt-[26px] text-center text-[15px] text-[#624e44]">
             {signup ? "Already have an account?" : "New to PuddleTrails?"}{" "}
-            <Link className="auth-link" to={signup ? "/login" : "/signup"}>
+            <Link className="auth-link" to={(signup ? "/login" : "/signup") + query}>
                 {signup ? "Log in" : "Sign up"}
             </Link>
         </p>
@@ -98,6 +100,7 @@ export function AuthSwitch({ signup = false }) {
 }
 
 export function ResendVerification({ getValues }) {
+    const { invitationId } = invitationContext(useLocation().search);
     const [status, setStatus] = useState("");
     const [sending, setSending] = useState(false);
 
@@ -111,10 +114,10 @@ export function ResendVerification({ getValues }) {
         setSending(true);
         setStatus("");
         try {
-            const result = await resendVerificationEmail(email);
-            setStatus(result.message);
-        } catch (error) {
-            setStatus(error.message || "Unable to send a verification link.");
+            await resendVerificationEmail(email, invitationId);
+            setStatus("Check your inbox for the latest link. Allow a minute between requests.");
+        } catch {
+            setStatus("Unable to send a verification link.");
         } finally {
             setSending(false);
         }
@@ -132,6 +135,7 @@ export function ResendVerification({ getValues }) {
 }
 
 export function AuthStatus({ icon: Icon, title, accent, loading = false, error = false, to = "/login", action = "Back to log in", extra, children }) {
+    const { query } = invitationContext(useLocation().search);
     const iconStyle = loading ? "motion-safe:animate-spin text-[#9b4a3e]" : error ? "text-[#b73a2a]" : "text-[#287560]";
     return (
         <>
@@ -141,7 +145,7 @@ export function AuthStatus({ icon: Icon, title, accent, loading = false, error =
             </div>
             {extra}
             {!loading && (
-                <Link to={to} className={buttonStyles({ size: "form", className: "mt-7 w-full" })}>
+                <Link to={to === "/login" || to === "/forgot-password" ? to + query : to} className={buttonStyles({ size: "form", className: "mt-7 w-full" })}>
                     {action} <ArrowRight size={19} aria-hidden="true" />
                 </Link>
             )}
@@ -150,6 +154,7 @@ export function AuthStatus({ icon: Icon, title, accent, loading = false, error =
 }
 
 export function AuthForm({ recovery, onSubmit, error, submitting, action, pending, signup, resend, children }) {
+    const { query } = invitationContext(useLocation().search);
     return (
         <>
             <form className={signup ? "mt-[26px] space-y-[16px]" : "mt-[28px] space-y-[20px]"} onSubmit={onSubmit} noValidate>
@@ -164,7 +169,7 @@ export function AuthForm({ recovery, onSubmit, error, submitting, action, pendin
             </form>
             {recovery && (
                 <p className="mt-[26px] text-center text-[15px]">
-                    <Link to="/login" className="auth-link">Back to log in</Link>
+                    <Link to={"/login" + query} className="auth-link">Back to log in</Link>
                 </p>
             )}
         </>

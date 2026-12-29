@@ -34,15 +34,15 @@ test("trip invitations", { skip: !uri }, async (t) => {
     const email = "guest@example.com";
     await User.collection.insertMany([
         { _id: owner, email: "owner@example.com" },
-        { _id: user, email },
-        { _id: other, email: "other@example.com" },
+        { _id: user, email, isVerified: true },
+        { _id: other, isVerified: true, email: "other@example.com" },
     ]);
     Object.assign(process.env, { RESEND_API_KEY: "test", RESEND_FROM_EMAIL: "test@example.com", CLIENT_URL: "http://localhost" });
     const request = globalThis.fetch;
     let token, fail = false;
     t.mock.method(globalThis, "fetch", async (_, options) => {
         if (fail) throw new Error("Delivery failed");
-        token = JSON.parse(options.body).html.match(/invitations\/([a-f0-9]+)/)[1];
+        token = JSON.parse(options.body).html.match(/invitations#([a-f0-9]+)/)[1];
         return Response.json({});
     });
     const { _id: trip } = await Trip.create({
@@ -67,6 +67,8 @@ test("trip invitations", { skip: !uri }, async (t) => {
         assert.equal((await trips.getInvitation(first, user)).status, "pending");
         await resend();
         await assert.rejects(trips.getInvitation(first, user), missing);
+        await assert.rejects(trips.resolveInvitation(first), missing);
+        await assert.rejects(trips.getInvitation(String(result.invitation._id), user), missing);
         await assert.rejects(resend(), missing);
     });
 
@@ -169,4 +171,93 @@ test("trip invitations", { skip: !uri }, async (t) => {
         assert.equal(await Invitation.countDocuments({ trip }), 0);
         await assert.rejects(trips.acceptInvitation(token, user), missing);
     });
+});
+
+test("verification and password emails resume the selected invitation independently of guest migration", { skip: !uri }, async t => {
+    const auth = await import("../src/modules/auth/auth.service.js");
+    const { default: RegisterDto } = await import("../src/modules/auth/dto/register.dto.js");
+    const owner = new mongoose.Types.ObjectId();
+    await mongoose.connect(uri, { dbName: "invitation_test_" + owner });
+    t.after(async () => {
+        await mongoose.connection.dropDatabase();
+        await mongoose.disconnect();
+    });
+    await Promise.all(Object.values(mongoose.models).map(model => model.init()));
+    Object.assign(process.env, {
+        RESEND_API_KEY: "test", RESEND_FROM_EMAIL: "test@example.com", CLIENT_URL: "https://example.org/",
+        JWT_ACCESS_SECRET: "test-access", JWT_REFRESH_SECRET: "test-refresh",
+    });
+    const messages = [];
+    t.mock.method(globalThis, "fetch", async (_, options) => {
+        const { html, subject } = JSON.parse(options.body);
+        assert.doesNotMatch(subject + html, /Traverse|<script>/);
+        messages.push(new URL(html.match(/href="([^"]+)"/)[1]));
+        return Response.json({});
+    });
+
+    const email = "traveler@example.com";
+    const password = "Example123";
+    const date = "2030-01-01";
+    const trip = { destination: "Goa", startDate: date, endDate: date };
+    async function invite(title, address = email) {
+        const { _id } = await trips.createTrip({ ...trip, title }, owner);
+        await trips.createInvitation(_id, address, "editor", owner);
+        const token = messages.at(-1).hash.slice(1);
+        const { invitationId } = await trips.resolveInvitation(token);
+        return { id: String(invitationId), token, trip: _id };
+    }
+    const first = await invite("Shared <script>");
+    const other = await invite("Second");
+    const wrong = await invite("Private", "elsewhere@example.com");
+    await assert.rejects(trips.resolveInvitation({ $ne: null }), { statusCode: 400 });
+
+    const { value, errors } = RegisterDto.validate({
+        firstName: "Sam", lastName: "Lee", email, password, invitationId: first.id,
+        guestTrip: { id: crypto.randomUUID(), trip: { ...trip, title: "Mine" },
+            activities: [], travelers: [], checklists: [], expenses: [], reservations: [] },
+    });
+    assert.equal(errors, null);
+    const signup = await auth.register(value);
+    assert.equal(signup.guestTripSaved, true);
+    assert.equal(signup.verificationInvitation, undefined);
+    const pending = await User.findOne({ email });
+    await assert.rejects(trips.acceptInvitation(first.id, pending._id), { statusCode: 403 });
+    const original = messages.at(-1);
+    assert.equal(original.searchParams.get("invite"), first.id);
+    assert.ok(!original.href.includes(first.token));
+    await assert.rejects(auth.login({ email, password }), { statusCode: 403 });
+
+    await User.updateOne({ email }, { $unset: { verificationEmailSentAt: 1 } });
+    await auth.resendVerificationEmail(email);
+    const fresh = messages.at(-1);
+    assert.equal(fresh.searchParams.get("invite"), first.id);
+    await assert.rejects(auth.verifyEmail(original.pathname.split("/").pop()), { statusCode: 400 });
+    const verify = () => auth.verifyEmail(fresh.pathname.split("/").pop());
+    assert.deepEqual(await verify(), { guestTripImported: true });
+    await assert.rejects(verify(), { statusCode: 400 });
+    assert.equal(await User.exists({ email, verificationInvitation: { $exists: true } }), null);
+    const { user } = await auth.login({ email, password });
+    assert.deepEqual((await trips.getTrips(user._id)).map(t => t.role), ["owner"]);
+    for (const action of [trips.getInvitation, trips.acceptInvitation, trips.declineInvitation]) {
+        await assert.rejects(action(wrong.id, user._id), { statusCode: 403 });
+    }
+
+    await auth.forgotPassword(email, wrong.id);
+    assert.equal(messages.at(-1).searchParams.has("invite"), false);
+    await auth.forgotPassword(email, other.id);
+    assert.equal(messages.at(-1).searchParams.get("invite"), other.id);
+    await Invitation.updateOne({ _id: other.id }, { expiresAt: new Date(0) });
+    assert.equal((await trips.getInvitation(other.id, user._id)).status, "expired");
+    await assert.rejects(trips.acceptInvitation(other.id, user._id), { statusCode: 409 });
+    await trips.revokeInvitation(other.trip, other.id);
+    await assert.rejects(trips.getInvitation(other.id, user._id), { statusCode: 404 });
+
+    const accept = () => trips.acceptInvitation(fresh.searchParams.get("invite"), user._id);
+    const answers = await Promise.allSettled([accept(), accept()]);
+    assert.equal(answers.filter(a => a.status === "fulfilled").length, 1);
+    assert.equal((await trips.getInvitation(first.id, user._id)).status, "accepted");
+    const dashboard = await trips.getTrips(user._id);
+    assert.equal(dashboard.length, 2);
+    assert.equal(dashboard.find(t => t.title === "Mine").role, "owner");
+    assert.equal(dashboard.find(t => t._id.equals(first.trip)).role, "editor");
 });

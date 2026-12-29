@@ -26,7 +26,7 @@ const register = async (req, res) => {
 };
 
 const resendVerificationEmail = async (req, res) => {
-    await authService.resendVerificationEmail(req.body.email);
+    await authService.resendVerificationEmail(req.body.email, req.body.invitationId);
     ApiResponse.ok(
         res,
         "If an unverified account exists for that email, a verification link will be sent. Check your inbox shortly.",
@@ -64,7 +64,7 @@ const verifyEmail = async (req, res) => {
 };
 
 const forgotPassword = async (req, res) => {
-    await authService.forgotPassword(req.body.email);
+    await authService.forgotPassword(req.body.email, req.body.invitationId);
     ApiResponse.ok(res, "Password reset email sent");
 };
 

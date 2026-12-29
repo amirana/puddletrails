@@ -29,35 +29,44 @@ const sendEmail = async (to, subject, html) => {
     return result;
 };
 
-const sendVerificationEmail = async (email, token) => {
-    const url = `${process.env.CLIENT_URL}/verify-email/${token}`;
+function clientLink(path, invitationId) {
+    const url = new URL(path, process.env.CLIENT_URL || process.env.FRONTEND_URL || "http://localhost:5173");
+    if (invitationId) url.searchParams.set("invite", invitationId);
+    return url.href;
+}
+
+const sendVerificationEmail = async (email, token, invitationId) => {
+    const url = clientLink(`/verify-email/${token}`, invitationId);
     await sendEmail(
         email,
-        "Verify your email",
-        `<h2>Welcome!</h2><p>Click <a href="${url}">here</a> to verify your email.</p>`,
+        "Verify your PuddleTrails email",
+        `<h2>Welcome to PuddleTrails!</h2>
+        <p><a href="${url}">Verify my email</a> on any device, then log in${invitationId ? " to review your trip invitation" : " to start planning"}.</p>
+        ${invitationId ? "<p>You’ll choose whether to join the trip after you log in.</p>" : ""}`,
     );
 };
 
-const sendResetPasswordEmail = async (email, token) => {
-    const url = `${process.env.CLIENT_URL}/reset-password/${token}`;
+const sendResetPasswordEmail = async (email, token, invitationId) => {
+    const url = clientLink(`/reset-password/${token}`, invitationId);
     await sendEmail(
         email,
-        "Reset your password",
-        `<h2>Password Reset</h2><p>Click <a href="${url}">here</a> to reset your password. This link expires in 15 minutes.</p>`,
+        "Reset your PuddleTrails password",
+        `<h2>PuddleTrails</h2><p><a href="${url}">Reset your password</a> within 15 minutes.</p>
+        ${invitationId ? "<p>Log in with your new password to review your invitation.</p>" : ""}`,
     );
 };
 
 const sendInvitationEmail = async (email, token, tripTitle, role) => {
-    const url = `${process.env.CLIENT_URL}/invitations/${token}`;
-
+    // Fragments stay out of hosting access logs and HTTP referrers.
+    const url = clientLink(`/invitations#${token}`);
+    const title = tripTitle.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     await sendEmail(
         email,
-        "You've been invited to join a trip on Traverse",
-        `<h2>You're invited!</h2>
-        <p>You have been invited to join <strong>${tripTitle}</strong> on Traverse.</p>
-        <p>Your role: <strong>${role}</strong></p>
-        <p><a href="${url}">Accept Invitation</a></p>
-        <p>This invitation expires in 7 days.</p>`,
+        "You’re invited to a trip on PuddleTrails",
+        `<h2>You’re invited!</h2>
+        <p>Join <strong>${title}</strong> as a ${role} on PuddleTrails.</p>
+        <p><a href="${url}">Review invitation</a></p>
+        <p>Log in or sign up with this email address to accept or decline. This link expires in 7 days.</p>`,
     );
 };
 

@@ -260,6 +260,8 @@ const issueInvitation = async (tripId, owner, details, resendId) => {
         const expiresAt = new Date(now.getTime() + 7 * 86400000);
         if (previous) await Invitation.deleteOne({ _id: previous._id }, { session });
         const [record] = await Invitation.create([{
+            // Use an unpredictable record ID for the auth return path.
+            _id: crypto.randomBytes(12).toString("hex"),
             trip: tripId, email, role, travelerId, token: hash, expiresAt,
         }], { session });
         const invitation = record.toObject();
@@ -291,25 +293,47 @@ const revokeInvitation = async (trip, invitationId) => {
     if (!result.deletedCount) throw ApiError.notFound("Invitation is no longer pending");
 };
 
+// Exchange the emailed secret once per visit. The ID only selects a record,
+// never authorizes access, and changes whenever the owner replaces the link.
+export const resolveInvitation = async token => {
+    if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+        throw ApiError.badRequest("Invalid invitation link");
+    }
+    const match = await Invitation.exists({ token: hashToken(token) });
+    if (!match) throw ApiError.notFound("Invitation unavailable");
+    return { invitationId: match._id };
+};
+
 const lookupInvitation = async (token, userId, session) => {
-    const invitation = await Invitation.findOne({ token: hashToken(token) }).session(session);
-    if (!invitation || !await Trip.exists({ _id: invitation.trip }).session(session)) {
+    // Keep original email links and existing API clients working.
+    const filter = /^[a-f0-9]{24}$/.test(token) ? { _id: token } : { token: hashToken(token) };
+    const invitation = await Invitation.findOne(filter).session(session);
+    if (!invitation) {
         throw ApiError.notFound("This invitation is no longer available");
     }
-    const user = await User.findById(userId).select("email").session(session);
-    if (invitation.email !== user?.email) {
+    const user = await User.findById(userId).select("email isVerified").session(session);
+    if (!user?.isVerified || invitation.email !== user.email) {
         throw ApiError.forbidden("Sign in with the email address that received this invitation");
     }
-    return invitation;
+    const trip = await Trip.findById(invitation.trip).select("title owner travelers._id").session(session);
+    if (!trip || (invitation.status === "pending" && invitation.travelerId && !trip.travelers.id(invitation.travelerId))) {
+        throw ApiError.notFound("This invitation is no longer available");
+    }
+    const member = trip.owner.equals(userId) || await TripMember.exists({ trip: trip._id, user: userId }).session(session);
+    return { invitation, title: trip.title, member };
 };
 
 const getInvitation = async (token, userId) => {
-    const { status, trip, role, expiresAt } = await lookupInvitation(token, userId);
-    return { status, trip, role, expiresAt };
+    const { invitation, title, member } = await lookupInvitation(token, userId);
+    const { status, trip, role, expiresAt } = invitation;
+    if (status === "accepted" && !member) throw ApiError.notFound("Invitation unavailable");
+    const expired = status === "pending" && expiresAt <= new Date();
+    return { title, trip, role, expiresAt, status: member ? "accepted" : expired ? "expired" : status };
 };
 
 const respond = (token, userId, status) => Trip.db.transaction(async (session) => {
-    const current = await lookupInvitation(token, userId, session);
+    const { invitation: current, member: existing } = await lookupInvitation(token, userId, session);
+    if (existing) throw ApiError.conflict("Already a member");
     const invitation = await Invitation.findOneAndUpdate(
         { _id: current._id, status: "pending", expiresAt: { $gt: new Date() } },
         { status }, { session, returnDocument: "after" },
