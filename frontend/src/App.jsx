@@ -14,7 +14,7 @@ const CreateTrip = lazy(() => import("./pages/trip/CreateTrip.jsx"));
 const GuestTrip = lazy(() => import("./pages/trip/GuestTrip.jsx"));
 const TripDetails = lazy(() => import("./pages/trip/TripDetails.jsx"));
 const Invitation = lazy(() => import("./pages/trip/Invitation.jsx"));
-const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.jsx"));
+const LegalPage = lazy(() => import("./pages/LegalPage.jsx"));
 const Profile = lazy(() => import("./pages/Profile.jsx"));
 
 function App() {
@@ -67,7 +67,8 @@ function App() {
                 }
             ></Route>
             <Route path="/invitations/*" element={<Invitation />}></Route>
-            <Route path="/privacy" element={<PrivacyPolicy />}></Route>
+            <Route path="/privacy" element={<LegalPage />} />
+            <Route path="/terms" element={<LegalPage />} />
         </Routes>
         </Suspense>
     );

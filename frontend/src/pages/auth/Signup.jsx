@@ -1,5 +1,5 @@
 import { invitationContext } from "../../services/invitation.js";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { getGuestTrip, linkGuestTrip, signupSnapshot } from "../../services/guestTrip.js";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -93,6 +93,13 @@ const Signup = () => {
                         <span>Save <strong>{guest.title}</strong> to my account. We’ll keep a copy for 7 days while you verify your email.</span>
                     </label>
                 )}
+                <p className="text-[13px] leading-relaxed text-[#65554d]">
+                    By creating an account, you agree to our{" "}
+                    <Link to="/terms" target="_blank" rel="noopener noreferrer" className="auth-link underline">Terms &amp; Conditions</Link>.
+                    Read our{" "}
+                    <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="auth-link underline">Privacy Policy</Link>{" "}
+                    to learn how we use your information.
+                </p>
             </AuthForm>
             <AuthSwitch signup />
         </AuthLayout>
