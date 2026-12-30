@@ -1,9 +1,18 @@
+// Provider messages can contain addresses. Only expose fixed diagnostics.
+export class EmailDeliveryError extends Error {}
+
+const resendErrors = new Set([
+    "validation_error", "invalid_from_address", "invalid_api_key", "restricted_api_key",
+    "missing_api_key", "invalid_access", "rate_limit_exceeded", "daily_quota_exceeded",
+    "monthly_quota_exceeded", "application_error", "internal_server_error",
+]);
+
 const sendEmail = async (to, subject, html) => {
     const apiKey = process.env.RESEND_API_KEY;
-    if (!apiKey) throw new Error("RESEND_API_KEY is not configured");
+    if (!apiKey) throw new EmailDeliveryError("RESEND_API_KEY is not configured");
 
     const fromEmail = process.env.RESEND_FROM_EMAIL;
-    if (!fromEmail) throw new Error("RESEND_FROM_EMAIL is not configured");
+    if (!fromEmail) throw new EmailDeliveryError("RESEND_FROM_EMAIL is not configured");
 
     const fromName = process.env.RESEND_FROM_NAME || "PuddleTrails";
     const response = await fetch("https://api.resend.com/emails", {
@@ -18,12 +27,14 @@ const sendEmail = async (to, subject, html) => {
             subject,
             html,
         }),
+    }).catch(() => {
+        throw new EmailDeliveryError("Could not reach Resend");
     });
 
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-        const detail = result.message || result.name || `HTTP ${response.status}`;
-        throw new Error(`Resend API rejected the email: ${detail}`);
+        const reason = resendErrors.has(result?.name) ? result.name : "unknown";
+        throw new EmailDeliveryError(`Resend HTTP ${response.status} (${reason})`);
     }
 
     return result;

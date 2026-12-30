@@ -46,7 +46,7 @@ function requestError({ status, retryAfter }, kind) {
     }
     if (status === 403) return "You no longer have permission to do this. Refresh the trip to check your access.";
     if (status === 404 || status === 409) return "The list of travelers has changed. Refresh this trip to see the latest members and invitations.";
-    if (status === 502 && ["invite", "resend"].includes(kind)) return "We couldn’t send the email. Check the address and try again.";
+    if (status === 502 && ["invite", "resend"].includes(kind)) return "We couldn’t send the invitation email. Please try again later.";
     if (status === 400) return "Check the details you entered and try again.";
     return "We couldn’t confirm the change. Check your connection and refresh the trip before trying again.";
 }

@@ -5,7 +5,7 @@ import Invitation from "./tripinvitation.model.js";
 import User from "../auth/auth.model.js";
 import crypto from "crypto";
 import ApiError from "../../common/utils/api-error.js";
-import { sendInvitationEmail } from "../../common/config/email.js";
+import { EmailDeliveryError, sendInvitationEmail } from "../../common/config/email.js";
 import { deleteExpensesForTrip } from "../budget/budget.service.js";
 import { deleteChecklistsForTrip } from "../checklist/checklist.service.js";
 import { deleteReservationsForTrip } from "../reservation/reservation.service.js";
@@ -266,7 +266,10 @@ const issueInvitation = async (tripId, owner, details, resendId) => {
 
     try {
         await sendInvitationEmail(invitation.email, token, title, invitation.role);
-    } catch {
+    } catch (error) {
+        const reason = error instanceof EmailDeliveryError ? error.message
+            : error?.code === "ERR_INVALID_URL" ? "Invalid client URL" : "Unexpected delivery error";
+        console.error("Invitation email failed", reason);
         // Never undo an acceptance, revocation or newer resend during delivery.
         await Trip.db.transaction(async (session) => {
             await releaseCooldown(invitation.email, delivery, session);
