@@ -1,4 +1,5 @@
-import BookingPills from "./BookingPills.jsx";
+import ItineraryActions, { Action } from "./ItineraryActions.jsx";
+import ItineraryBooking from "./ItineraryBooking.jsx";
 import TripSectionHeading from "./TripSectionHeading.jsx";
 import { useRef, useState } from "react";
 import {
@@ -6,7 +7,7 @@ import {
     ChevronRight,
     ChevronDown,
     ChevronUp,
-    Clock3,
+    CalendarDays,
     GripVertical,
     MapPin,
     Pencil,
@@ -25,6 +26,15 @@ import {
     updateActivity,
 } from "../../services/ActivityService.js";
 
+function duration(start, end) {
+    if (!start || !end) return "";
+    const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+    const total = minutes(end) - minutes(start);
+    if (!(total > 0)) return "";
+    const hours = Math.floor(total / 60);
+    return [hours && `${hours}h`, total % 60 && `${total % 60}m`].filter(Boolean).join(" ");
+}
+
 const dayColors = ["bg-[#fff0c7]", "bg-[#e5efd9]", "bg-[#dfedf6]", "bg-[#ffe3d8]"];
 
 const TripItinerary = ({
@@ -39,6 +49,7 @@ const TripItinerary = ({
     error,
     destination,
     active = true,
+    onOpenBooking,
 }) => {
     const dayList = useRef(null);
     const [editor, setEditor] = useState(null);
@@ -184,7 +195,7 @@ const TripItinerary = ({
                 )}
             </TripSectionHeading>
 
-            {(error || activityError) && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error || activityError}</p>}
+            {(error || (!editor && activityError)) && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error || activityError}</p>}
             {loading ? (
                 <div className="space-y-3" aria-label="Loading itinerary">
                     <div className="h-20 animate-pulse rounded-2xl bg-[#F5EFE8]" />
@@ -202,7 +213,7 @@ const TripItinerary = ({
                         return (
                             <li
                                 key={day._id}
-                                aria-label={`Day ${day.dayNumber}, ${dayActivities.length} activities. Drop activities here to move them to this day.`}
+                                aria-label={`Day ${day.dayNumber}, ${dayDate}${canEdit ? ". Drop activities here to move them to this day." : ""}`}
                                 onDragOver={(event) => {
                                     if (!canEdit || !draggedActivityId) return;
                                     event.preventDefault();
@@ -218,29 +229,19 @@ const TripItinerary = ({
                                     ${days.length === 1 ? "w-full" : "w-[calc((100%-16px)/2)] stacked:w-full"}
                                     ${dragOverDayId === day._id ? "ring-2 ring-inset ring-trail-coral" : ""}`}
                             >
-                                <div className="flex items-center justify-between gap-2">
-                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                        <span className={`rounded-lg px-2.5 py-1 text-[14px] font-bold ${dayColors[dayIndex % dayColors.length]}`}>Day {day.dayNumber}</span>
+                                <header className="mb-4 flex items-center gap-3">
+                                    <span className={`shrink-0 rounded-xl px-3 py-2 text-[14px] font-bold ${dayColors[dayIndex % dayColors.length]}`}>Day {day.dayNumber}</span>
+                                    <div>
                                         <h3 className="font-scoutie text-[22px] leading-tight font-extrabold phone:text-[20px]">{dayDate}</h3>
-                                        {dayActivities.length > 0 && (
-                                            <span className="text-[13px] text-[#65554d]">{dayActivities.length} {dayActivities.length === 1 ? "activity" : "activities"}</span>
-                                        )}
+                                        <p className="text-[13px] text-[#65554d]">
+                                            {dayActivities.length} {dayActivities.length === 1 ? "activity" : "activities"}
+                                            {" · "}{dayReservations.length} {dayReservations.length === 1 ? "booking" : "bookings"}
+                                        </p>
                                     </div>
-                                    {canEdit && (
-                                        <button
-                                            type="button"
-                                            onClick={() => { setActivityError(""); setEditor({ dayId: day._id, activity: null }); }}
-                                            disabled={Boolean(busy)}
-                                            aria-label={`Add activity to day ${day.dayNumber}`}
-                                            className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-[#ffede5] px-3 text-[14px] font-bold text-[#943528] transition-colors hover:bg-[#ffded0] disabled:opacity-50"
-                                        >
-                                            <Plus className="h-3.5 w-3.5" /> Add<span className="board-compact:hidden"> activity</span>
-                                        </button>
-                                    )}
-                                </div>
+                                </header>
 
                                 {dayActivities.length > 0 ? (
-                                    <ul className="mt-5 space-y-4">
+                                    <ul aria-label="Activities">
                                         {dayActivities.map((activity, index) => (
                                             <li
                                                 key={activity._id}
@@ -263,69 +264,73 @@ const TripItinerary = ({
                                                     const activityId = event.dataTransfer.getData("text/plain") || draggedActivityId;
                                                     if (activityId && activityId !== activity._id) moveActivity(activityId, day._id, index);
                                                 }}
-                                                className={`rounded-[16px] border border-[#e6dcd0] p-[18px] phone:p-3 ${draggedActivityId === activity._id ? "opacity-40" : ""}`}
+                                                className={`relative grid grid-cols-[54px_20px_minmax(0,1fr)_auto] items-start gap-x-2 phone:gap-x-1 ${draggedActivityId === activity._id ? "opacity-40" : ""}`}
                                             >
-                                                    <div className="grid grid-cols-[16px_minmax(0,1fr)] gap-x-2">
-                                                        {canEdit ? <GripVertical className="mt-0.5 h-4 w-4 shrink-0 cursor-grab text-[#A5988E] active:cursor-grabbing" aria-label="Drag to reorder" /> : <span aria-hidden="true" />}
-                                                        <div className="min-w-0">
-                                                            <h4 className="text-[17px] font-bold leading-snug text-[#29201D]">{activity.title}</h4>
-                                                            {(activity.startTime || activity.endTime) && (
-                                                                <p className="mt-1 flex items-center gap-1.5 text-[15px] text-[#51443e]">
-                                                                    <Clock3 className="h-3.5 w-3.5" />
-                                                                    {activity.startTime || "Time TBD"}{activity.endTime ? ` – ${activity.endTime}` : ""}
-                                                                </p>
-                                                            )}
-                                                            {activity.location && <p className="mt-1 flex items-center gap-1.5 text-[15px] text-[#51443e]"><MapPin className="h-3.5 w-3.5" />{activity.location}</p>}
-                                                            {activity.description && <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-[#51443e]">{activity.description}</p>}
-                                                            <p className="mt-2 text-[13px] text-[#65554d]">
-                                                                Added by {memberName(activity.createdBy)} · {formatActivityTime(activity.createdAt)}
-                                                            </p>
-                                                            {activity.editedAt && (
-                                                                <p className="mt-0.5 text-[13px] text-[#65554d]">
-                                                                    Edited by {memberName(activity.updatedBy)} · {formatActivityTime(activity.editedAt)}
-                                                                </p>
-                                                            )}
-                                                        </div>
-                                                        {canEdit && (
-                                                            <div className="col-span-full mt-3 flex flex-wrap items-center border-t border-[#F1EAE2] pt-2">
-                                                                <button type="button" onClick={() => moveActivity(activity._id, day._id, index - 1)} disabled={Boolean(busy) || index === 0} className="grid size-[40px] place-items-center rounded-lg text-[#65554d] hover:bg-[#fff2ea] hover:text-[#29201D] disabled:opacity-30" aria-label={`Move ${activity.title} earlier`} title="Move earlier"><ChevronUp className="h-4 w-4" /></button>
-                                                                <button type="button" onClick={() => moveActivity(activity._id, day._id, index + 2)} disabled={Boolean(busy) || index === dayActivities.length - 1} className="grid size-[40px] place-items-center rounded-lg text-[#65554d] hover:bg-[#fff2ea] hover:text-[#29201D] disabled:opacity-30" aria-label={`Move ${activity.title} later`} title="Move later"><ChevronDown className="h-4 w-4" /></button>
-                                                                <select
-                                                                    aria-label={`Move ${activity.title} to another day`}
-                                                                    value={day._id}
-                                                                    disabled={Boolean(busy)}
-                                                                    onChange={(event) => moveActivity(activity._id, event.target.value, (days.find((item) => item._id === event.target.value)?.activities || []).length)}
-                                                                    className="min-h-[40px] max-w-24 rounded-md border border-[#EAE2D9] bg-white px-1.5 py-1.5 text-[14px] text-[#51443e] disabled:opacity-50"
-                                                                >
-                                                                    {days.map((destination) => <option key={destination._id} value={destination._id}>Day {destination.dayNumber}</option>)}
-                                                                </select>
-                                                                <button type="button" onClick={() => { setActivityError(""); setEditor({ dayId: day._id, activity }); }} disabled={Boolean(busy)} title="Edit activity" className="ml-auto grid size-[40px] place-items-center rounded-lg text-[#65554d] hover:bg-[#fff2ea] hover:text-[#9B4A3E] disabled:opacity-50" aria-label={`Edit ${activity.title}`}><Pencil className="h-3.5 w-3.5" /></button>
-                                                                <button type="button" onClick={() => handleDeleteActivity(activity)} title="Delete activity" disabled={Boolean(busy)} className="grid size-[40px] place-items-center rounded-lg text-[#65554d] hover:bg-[#fff2ea] hover:text-red-700 disabled:opacity-50" aria-label={`Delete ${activity.title}`}><Trash2 className="h-3.5 w-3.5" /></button>
-                                                            </div>
-                                                        )}
+                                                <div className="pt-2 text-right text-[14px] leading-5 font-bold tabular-nums">
+                                                    {activity.startTime || "TBD"}
+                                                    {activity.endTime && <span className="block text-[13px] font-normal text-[#65554d]"><span className="sr-only"> to </span>{activity.endTime}</span>}
+                                                </div>
+                                                <div aria-hidden="true" className="relative flex justify-center self-stretch">
+                                                    {(canEdit || index < dayActivities.length - 1) && <span className="absolute top-4 -bottom-4 w-0.5 bg-[#f6d7c9]" />}
+                                                    <span className="relative mt-3 size-3 rounded-full border-2 border-white bg-trail-coral ring-1 ring-[#f8c4b4]" />
+                                                </div>
+                                                <div className="min-w-0 pt-1.5 pb-4">
+                                                    <h4 className="text-[17px] leading-snug font-bold text-[#29201D]">{activity.title}</h4>
+                                                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-[#65554d] empty:hidden">
+                                                        {duration(activity.startTime, activity.endTime)}
+                                                        {activity.location && <span className="flex items-center gap-1"><MapPin size={14} className="shrink-0" />{activity.location}</span>}
                                                     </div>
+                                                    {activity.description && <p className="mt-1 whitespace-pre-wrap text-[15px] leading-relaxed text-[#51443e]">{activity.description}</p>}
+                                                    <details className="mt-1 text-[13px] text-[#65554d]">
+                                                        <summary className="cursor-pointer hover:underline">Added by {memberName(activity.createdBy)}{activity.editedAt && " · edited"}</summary>
+                                                        <p>{formatActivityTime(activity.createdAt)}</p>
+                                                        {activity.editedAt && <p>Edited by {memberName(activity.updatedBy)} · {formatActivityTime(activity.editedAt)}</p>}
+                                                    </details>
+                                                </div>
+                                                {canEdit && <div className="flex flex-col items-center">
+                                                    <ItineraryActions label={`Actions for ${activity.title}`} busy={busy}>
+                                                        <Action icon={Pencil} onClick={() => { setActivityError(""); setEditor({ dayId: day._id, activity }); }}>Edit activity</Action>
+                                                        {days.length > 1 && <label className="flex items-center gap-3 rounded-xl pl-3 pr-2 hover:bg-[#fff2ea]">
+                                                            <CalendarDays size={17} aria-hidden="true" />
+                                                            <select aria-label={`Move ${activity.title} to another day`} value="" disabled={Boolean(busy)}
+                                                                className="min-h-11 min-w-0 flex-1 cursor-pointer bg-transparent"
+                                                                onChange={(event) => {
+                                                                    const target = days.find(item => item._id === event.target.value);
+                                                                    event.currentTarget.closest("dialog").close();
+                                                                    moveActivity(activity._id, target._id, target.activities?.length || 0);
+                                                                }}>
+                                                                <option disabled value="">Move to another day</option>
+                                                                {days.filter(item => item._id !== day._id).map(item => <option key={item._id} value={item._id}>Day {item.dayNumber}</option>)}
+                                                            </select>
+                                                        </label>}
+                                                        {index > 0 && <Action icon={ChevronUp} onClick={() => moveActivity(activity._id, day._id, index - 1)}>Move up</Action>}
+                                                        {index < dayActivities.length - 1 && <Action icon={ChevronDown} onClick={() => moveActivity(activity._id, day._id, index + 2)}>Move down</Action>}
+                                                        <Action icon={Trash2} destructive onClick={() => handleDeleteActivity(activity)}>Delete activity</Action>
+                                                    </ItineraryActions>
+                                                    <GripVertical size={16} className="cursor-grab text-[#a5988e] active:cursor-grabbing phone:hidden" aria-label="Drag to reorder" />
+                                                </div>}
                                             </li>
                                         ))}
                                     </ul>
                                 ) : (
                                     <p className="mt-5 rounded-[16px] border border-dashed border-[#dfd1c2] p-5 text-center text-[15px] text-[#65554d]">
-                                        {canEdit ? "Nothing planned yet. Add a stop or meal." : "No activities planned yet."}
+                                        {canEdit && !dayReservations.length ? "Nothing planned yet. Add a stop or meal." : "No activities planned yet."}
                                     </p>
                                 )}
 
+                                {canEdit && <button type="button" disabled={Boolean(busy)}
+                                    onClick={() => { setActivityError(""); setEditor({ dayId: day._id, activity: null }); }}
+                                    aria-label={`Add activity to day ${day.dayNumber}`}
+                                    className={`relative inline-flex min-h-11 items-center gap-2 text-[14px] font-bold text-[#943528] hover:underline disabled:opacity-50 ${dayActivities.length ? "ml-[calc(54px+0.5rem)] phone:ml-[calc(54px+0.25rem)]" : "mt-2"}`}>
+                                    <Plus className="size-5 rounded-full bg-[#ffede5] p-0.5" /> Add activity
+                                </button>}
+
                                 {dayReservations.length > 0 && (
-                                    <div className="mt-6">
-                                        <h4 className="text-[17px] font-bold">Bookings</h4>
-                                        <ul className="mt-2 space-y-2">
-                                            {dayReservations.map((reservation) => (
-                                                <li key={reservation._id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-[#51443E]">
-                                                    <span className="w-full text-[16px] font-semibold">{reservation.title}</span>
-                                                    <BookingPills reservation={reservation} />
-                                                    {reservation.time && <span>{reservation.time}</span>}
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
+                                    <ul aria-label="Bookings" className="mt-3 space-y-2">
+                                        {dayReservations.map(reservation => (
+                                            <ItineraryBooking key={reservation._id} reservation={reservation} onOpen={onOpenBooking} />
+                                        ))}
+                                    </ul>
                                 )}
 
                                 {!session.guest && <DayComments
@@ -345,7 +350,7 @@ const TripItinerary = ({
             <ExplorePlacesMap destination={destination} enabled={active} />
             {editor && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#29201D]/45 p-4 backdrop-blur-sm"
+                    className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#29201D]/45 p-4 backdrop-blur-sm phone:items-end phone:p-0"
                     onMouseDown={(event) => {
                         if (event.target === event.currentTarget && !busy) setEditor(null);
                     }}
@@ -353,7 +358,7 @@ const TripItinerary = ({
                         if (event.key === "Escape" && !busy) setEditor(null);
                     }}
                 >
-                    <section role="dialog" aria-modal="true" aria-labelledby="activity-dialog-title" className="my-auto w-full max-w-xl space-y-4 rounded-3xl bg-[#FFFCF7] p-5 shadow-[0_24px_80px_rgba(41,32,29,0.24)] sm:p-6">
+                    <section role="dialog" aria-modal="true" aria-labelledby="activity-dialog-title" className="my-auto w-full phone:my-0 phone:max-h-[94dvh] phone:overflow-y-auto phone:rounded-b-none phone:pb-[calc(20px+env(safe-area-inset-bottom))] max-w-xl space-y-4 rounded-3xl bg-[#FFFCF7] p-5 shadow-[0_24px_80px_rgba(41,32,29,0.24)] sm:p-6">
                         <TripSectionHeading
                             label={`Day ${days.find((day) => day._id === editor.dayId)?.dayNumber}`}
                             title={editor.activity ? "Edit activity" : "Add to the itinerary"}
@@ -362,6 +367,7 @@ const TripItinerary = ({
                         >
                             <button type="button" onClick={() => setEditor(null)} disabled={Boolean(busy)} aria-label="Close activity form" className="rounded-full p-2 text-[#786A62] hover:bg-[#F5EFE8] disabled:opacity-50"><X className="h-5 w-5" /></button>
                         </TripSectionHeading>
+                        {activityError && <p role="alert" className="text-sm text-red-700">{activityError}</p>}
                         <ActivityForm activity={editor.activity} busy={Boolean(busy)} onCancel={() => setEditor(null)} onSave={handleSaveActivity} />
                     </section>
                 </div>

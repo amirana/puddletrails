@@ -71,6 +71,7 @@ const TripDetails = ({ guest, onDiscard }) => {
         setPeopleAction({ tripId, kind, person, invitation });
     };
     const [activeTab, setActiveTab] = useState("itinerary");
+    const [bookingId, setBookingId] = useState(null);
     const [visitedTabs, setVisitedTabs] = useState(["itinerary"]);
     const travelers = trip?.travelers ?? [];
     const travelerCount = travelers.length + (trip?.members?.length ?? 0);
@@ -81,7 +82,8 @@ const TripDetails = ({ guest, onDiscard }) => {
         return () => clearTimeout(timeout);
     }, [peopleNotice]);
 
-    const selectTab = (tabId) => {
+    const selectTab = (tabId, reservationId = null) => {
+        setBookingId(reservationId);
         setPeopleNotice("");
         setActiveTab(tabId);
         setVisitedTabs((current) =>
@@ -150,12 +152,13 @@ const TripDetails = ({ guest, onDiscard }) => {
         itinerary: (
             <TripItinerary tripId={tripId} session={session} user={user} role={trip.role} canEdit={canEdit}
                 days={tripDays} setDays={setTripDays} loading={daysLoading} error={daysError}
+                onOpenBooking={(id) => selectTab("reservations", id)}
                 destination={trip.destination} active={activeTab === "itinerary"} />
         ),
         details: <EditTripForm session={session} trip={trip} setTrip={setTrip} days={tripDays} />,
         budget: <TripBudget tripId={tripId} session={session} canEdit={canEdit} />,
         checklists: <TripChecklists tripId={tripId} session={session} role={trip.role} />,
-        reservations: <TripReservations tripId={tripId} session={session} role={trip.role} days={tripDays} setDays={setTripDays} />,
+        reservations: <TripReservations bookingId={bookingId} tripId={tripId} session={session} role={trip.role} days={tripDays} setDays={setTripDays} />,
         people: <TripPeople trip={trip} userId={user?._id} guest={!!guest} onAction={openPeopleAction} notice={peopleNotice} />,
     };
 

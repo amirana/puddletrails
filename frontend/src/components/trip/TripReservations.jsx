@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import BookingPills from "./BookingPills.jsx";
 import TripSectionHeading from "./TripSectionHeading.jsx";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { buttonStyles } from "../ui/buttonStyles.js";
 import { tripField, tripFormCancel } from "./tripFormStyles.js";
@@ -89,7 +89,9 @@ const ReservationForm = ({ reservation, days, busy, onCancel, onSave }) => {
     );
 };
 
-const TripReservations = ({ tripId, session, role, days, setDays }) => {
+const TripReservations = ({ tripId, session, role, days, setDays, bookingId }) => {
+    const selectedBooking = useRef(null);
+    const bookingList = useRef(null);
     const [reservations, setReservations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -129,6 +131,14 @@ const TripReservations = ({ tripId, session, role, days, setDays }) => {
         load();
         return () => { cancelled = true; };
     }, [tripId, session, reloadCount, saveReservations]);
+
+    // The first visit may still be fetching bookings when the tab opens.
+    useEffect(() => {
+        if (!bookingId || loading) return;
+        const target = selectedBooking.current ?? bookingList.current;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "start" });
+    }, [bookingId, loading]);
 
     const handleSave = async (values) => {
         setBusy(true);
@@ -229,7 +239,7 @@ const TripReservations = ({ tripId, session, role, days, setDays }) => {
     };
 
     return (
-        <section className="space-y-4">
+        <section ref={bookingList} tabIndex={-1} aria-label="Bookings" className="scroll-mt-6 space-y-4">
             <TripSectionHeading title="Bookings">
                 {canEdit && formReservation === undefined && <button type="button" onClick={() => { setError(""); setFormReservation(null); }} className={buttonStyles()}><Plus className="h-4 w-4" /> Add reservation</button>}
             </TripSectionHeading>
@@ -251,7 +261,9 @@ const TripReservations = ({ tripId, session, role, days, setDays }) => {
             ) : (
                 <ul className="space-y-4">
                     {reservations.map((reservation) => (
-                        <li key={reservation._id} className="rounded-[22px] border border-[#eae2d9] bg-white p-4 wrap-anywhere sm:p-5">
+                        <li key={reservation._id} ref={reservation._id === bookingId ? selectedBooking : null}
+                            tabIndex={-1} aria-label={reservation.title}
+                            className="scroll-mt-6 focus:ring-2 focus:ring-inset focus:ring-trail-coral focus:outline-none rounded-[22px] border border-[#eae2d9] bg-white p-4 wrap-anywhere sm:p-5">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <div className="flex flex-wrap items-center gap-2.5">
