@@ -65,18 +65,14 @@ const ExplorePlacesMap = ({ destination, enabled = true }) => {
 };
 
 function MapPreview({ query, searchUrl, onRetry }) {
-    const [failed, setFailed] = useState(() => navigator.onLine === false);
+    // Chrome can report offline even when Maps is reachable. Always try the frame.
+    const [failed, setFailed] = useState(false);
 
     useEffect(() => {
-        const offline = () => setFailed(true);
-        const online = () => setFailed(false);
-        window.addEventListener("offline", offline);
-        window.addEventListener("online", online);
-        return () => {
-            window.removeEventListener("offline", offline);
-            window.removeEventListener("online", online);
-        };
-    }, []);
+        if (!apiKey) return;
+        window.addEventListener("online", onRetry);
+        return () => window.removeEventListener("online", onRetry);
+    }, [onRetry]);
 
     const params = new URLSearchParams({ key: apiKey, q: query, zoom: "12" });
     return (

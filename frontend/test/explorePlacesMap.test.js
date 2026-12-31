@@ -41,3 +41,10 @@ test("a missing key preserves the external search and hidden tabs load no map", 
     assert.match(html, /maps\/search\/.*query=attractions\+in\+Greece/);
     assert.doesNotMatch(await renderMap("test-key", { enabled: false }), /<iframe/);
 });
+
+test("a browser reporting offline still attempts the embedded map", async (t) => {
+    t.mock.getter(globalThis, "navigator", () => ({ onLine: false }));
+    const html = await renderMap("test-key", { destination: "Greece" });
+    assert.match(html, /<iframe/);
+    assert.doesNotMatch(html, /Map preview unavailable/);
+});
