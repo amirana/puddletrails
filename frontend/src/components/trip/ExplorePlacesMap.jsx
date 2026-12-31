@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import map from "../../assets/map.webp";
 import { ExternalLink, MapPin, Search } from "lucide-react";
 
@@ -59,59 +59,29 @@ const ExplorePlacesMap = ({ destination, enabled = true }) => {
             </form>
             {searchError && <p id="explore-places-search-error" className="-mt-2 mb-4 text-sm font-medium text-[#B23D32]" role="alert">{searchError}</p>}
 
-            {enabled && <MapPreview key={attempt} query={query} searchUrl={searchUrl} onRetry={() => setAttempt(value => value + 1)} />}
+            {enabled && <MapPreview key={`${attempt}:${query}`} query={query} searchUrl={searchUrl} onRetry={() => setAttempt(value => value + 1)} />}
         </section>
     );
 };
 
 function MapPreview({ query, searchUrl, onRetry }) {
-    const container = useRef(null);
-    const [status, setStatus] = useState(apiKey ? "waiting" : "failed");
+    const [failed, setFailed] = useState(() => navigator.onLine === false);
 
     useEffect(() => {
-        if (!apiKey) return;
-        const controller = new AbortController();
-        const fail = () => setStatus("failed");
-        const observer = new IntersectionObserver(async ([entry]) => {
-            if (!entry.isIntersecting) return;
-            observer.disconnect();
-            if (controller.signal.aborted) return;
-            if (!navigator.onLine) return fail();
-            // Load the real map in parallel. Only a definite rejection should hide it.
-            setStatus("loading");
-            try {
-                const response = await fetch("/api/map-status", {
-                    referrerPolicy: "origin",
-                    signal: AbortSignal.any([controller.signal, AbortSignal.timeout(7000)]),
-                });
-                const { available } = await response.json();
-                if (!controller.signal.aborted && response.ok && available === false) fail();
-            } catch {
-                // The iframe has its own timeout if this optional check is unreachable.
-            }
-        }, { rootMargin: "300px" });
-        observer.observe(container.current);
-        const reconnect = () => setStatus(current => current === "failed" ? "loading" : current);
-        window.addEventListener("offline", fail);
-        window.addEventListener("online", reconnect);
+        const offline = () => setFailed(true);
+        const online = () => setFailed(false);
+        window.addEventListener("offline", offline);
+        window.addEventListener("online", online);
         return () => {
-            controller.abort();
-            observer.disconnect();
-            window.removeEventListener("offline", fail);
-            window.removeEventListener("online", reconnect);
+            window.removeEventListener("offline", offline);
+            window.removeEventListener("online", online);
         };
     }, []);
 
-    useEffect(() => {
-        if (status !== "loading") return;
-        const timeout = setTimeout(() => setStatus("failed"), 12000);
-        return () => clearTimeout(timeout);
-    }, [status]);
-
     const params = new URLSearchParams({ key: apiKey, q: query, zoom: "12" });
     return (
-        <div ref={container}>
-            {status === "failed" ? (
+        <div>
+            {!apiKey || failed ? (
                 <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl bg-[#fffbf2] px-4 py-7 text-center">
                     <img src={map} alt="" className="mb-3 size-[64px] -rotate-6" />
                     <div role="status">
@@ -127,22 +97,22 @@ function MapPreview({ query, searchUrl, onRetry }) {
                 </div>
             ) : (
                 <>
-                    <div className="relative grid h-[340px] place-items-center overflow-hidden rounded-2xl border border-[#eae2d9] bg-[#fffbf2] sm:h-[420px]">
-                        {status !== "ready" && <p role="status" className="absolute text-[15px] text-[#65554d]">Loading map…</p>}
-                        {status !== "waiting" && (
-                            <iframe
-                                title={`Explore places: ${query}`}
-                                src={`https://www.google.com/maps/embed/v1/search?${params}`}
-                                referrerPolicy="strict-origin-when-cross-origin"
-                                allowFullScreen
-                                onLoad={() => setStatus(current => current === "loading" ? "ready" : current)}
-                                className="relative block size-full"
-                            />
-                        )}
+                    {/* Let the browser finish loading even on a slow connection. */}
+                    <iframe
+                        title={`Explore places: ${query}`}
+                        src={`https://www.google.com/maps/embed/v1/search?${params}`}
+                        loading="lazy"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allowFullScreen
+                        onError={() => setFailed(true)}
+                        className="block h-[340px] w-full rounded-2xl border border-[#eae2d9] bg-[#fffbf2] sm:h-[420px]"
+                    />
+                    <div className="mt-2 flex flex-wrap items-center gap-x-5 text-[14px] font-bold">
+                        <a href={searchUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center gap-2 text-[#943528] hover:underline">
+                            Open Google Maps <ExternalLink size={15} aria-hidden="true" />
+                        </a>
+                        <button type="button" onClick={onRetry} className="min-h-[44px] text-[#65554d] hover:underline">Reload map</button>
                     </div>
-                    <a href={searchUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-[44px] items-center gap-2 text-[14px] font-bold text-[#943528] hover:underline">
-                        Open Google Maps <ExternalLink size={15} aria-hidden="true" />
-                    </a>
                 </>
             )}
         </div>
