@@ -48,9 +48,9 @@ function AuthProvider({ children }) {
         }).finally(() => setAuthLoading(false));
     }, [startSession]);
 
-    async function login(data) {
+    async function login(data, signal) {
         startup.current?.abort();
-        const result = await auth.login(data);
+        const result = await auth.login(data, signal);
         if (isPostHogConfigured && user && user._id !== result.data.user._id) posthog.reset();
         startSession(result.data);
         return result;

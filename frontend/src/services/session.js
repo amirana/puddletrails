@@ -7,40 +7,38 @@ function withCookieLock(operation) {
 
 const apiUrl = import.meta.env?.VITE_API_URL || "";
 
-export const healthUrl = `${apiUrl}/api/health`;
 const idleThreshold = 10 * 60 * 1000;
 let readyUntil = 0;
 let checking;
 
-// A sleeping host can answer OPTIONS before Express is available. Only retry
-// a credential-free, simple request, never a login or rotating refresh POST.
+// When the browser cannot reach a sleeping instance, the site's anonymous
+// readiness endpoint can wake it with a server-to-server GET. Keep checking
+// the direct route because it is also used in development without Vercel.
 async function checkApi() {
-    const initialCheck = globalThis.puddleTrailsStartup;
-    delete globalThis.puddleTrailsStartup;
-    const deadline = Date.now() + 75000;
-    for (const delay of [0, 2000, 5000, 10000, 15000, 20000, 20000]) {
-        if (globalThis.navigator?.onLine === false) break;
-        if (Date.now() + delay >= deadline) break;
-        if (delay) await new Promise(resolve => setTimeout(resolve, delay));
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) break;
+    const deadline = Date.now() + 120000;
+    for (let attempt = 0; Date.now() < deadline; attempt++) {
+        const throughVercel = attempt % 2 === 1;
+        const url = throughVercel ? "/api/ready" : `${apiUrl}/api/health`;
         try {
-            const response = delay === 0 && initialCheck ? await initialCheck : await fetch(healthUrl, {
+            const response = await fetch(url, {
                 method: "HEAD", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
-                signal: AbortSignal.timeout(Math.min(remaining, 12000)),
+                signal: AbortSignal.timeout(Math.min(12000, Math.max(1, deadline - Date.now()))),
             });
-            if (!response) continue;
-            // Older API deployments return a CORS-readable 404 during rollout.
-            if (response.status === 204 || response.status === 404) {
+            if (response.status === 204) {
+                // Even after Vercel reaches Render, confirm the browser's route
+                // before sending credentials. Never submit to a loading page.
+                if (throughVercel) continue;
                 readyUntil = Date.now() + idleThreshold;
                 return;
             }
-            if (response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) break;
         } catch (error) {
             if (!(error instanceof TypeError) && error.name !== "TimeoutError") throw error;
         }
+        const delay = Math.min(10000, 1000 * 2 ** attempt);
+        if (Date.now() + delay >= deadline) break;
+        await new Promise(resolve => setTimeout(resolve, delay));
     }
-    throw new TypeError("Could not connect to PuddleTrails. Please try again in a minute.");
+    throw new TypeError("Could not connect to PuddleTrails");
 }
 
 async function waitForApi() {
@@ -77,8 +75,7 @@ async function send(path, options, token) {
 }
 
 function refresh(userId, startupSignal) {
-    const run = userId === undefined ? withReadyApi : withCookieLock;
-    return run(async () => {
+    return withCookieLock(async () => {
         // Skip a queued startup refresh when the user has already submitted login.
         // Never abort a rotation after it has reached the server.
         startupSignal?.throwIfAborted();
@@ -95,7 +92,24 @@ function refresh(userId, startupSignal) {
 }
 
 export async function restoreSession(startupSignal) {
-    const accessToken = await refresh(undefined, startupSignal);
+    // A normal startup refresh already establishes reachability, even a 401
+    // when signed out. Avoid an extra health request on this path.
+    let accessToken;
+    try {
+        accessToken = await refresh(undefined, startupSignal);
+        readyUntil = Date.now() + idleThreshold;
+    } catch (error) {
+        if (error.status === 401) readyUntil = Date.now() + idleThreshold;
+        const temporary = error instanceof TypeError || error.status === 200 ||
+            error.status === 408 || error.status === 429 || error.status >= 500;
+        if (!temporary) throw error;
+        readyUntil = 0;
+        await waitForApi();
+        startupSignal?.throwIfAborted();
+        // The browser supplies its current HttpOnly cookie, including any
+        // rotation that completed before a network interruption.
+        accessToken = await refresh(undefined, startupSignal);
+    }
     startupSignal?.throwIfAborted();
     const { data: user } = await send("/api/auth/profile", {}, accessToken);
     return { user, accessToken };

@@ -18,10 +18,7 @@ app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
 });
-app.head("/api/health", (_req, res) => res.sendStatus(204));
-app.get("/api/health", (_req, res) => {
-    res.type("text").send("PuddleTrails is ready. Return to your original tab to continue.");
-});
+app.get("/api/health", (_req, res) => res.sendStatus(204));
 app.use(["/api/trips/import", "/api/auth/register"], express.json({ limit: "2mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

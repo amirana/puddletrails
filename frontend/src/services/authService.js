@@ -36,14 +36,17 @@ const resendVerificationEmail = async (email, invitationId) => {
     return result;
 };
 
-const login = (data) => withReadyApi(async () => {
+const login = (data, signal) => withReadyApi(async () => {
+    // Cancel queued work only. Once dispatched, let the cookie update finish.
+    signal?.throwIfAborted();
     const response = await fetch(
         `${import.meta.env?.VITE_API_URL || ""}/api/auth/login`,
         {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
             credentials: "include",
-            body: JSON.stringify(data),
+            // Express accepts form data. Let fetch set the content type so a
+            // cross-origin sign-in doesn't need a separate OPTIONS request.
+            body: new URLSearchParams({ email: data.email, password: data.password }),
         },
     );
     const result = await response.json().catch(() => null);
