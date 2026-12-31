@@ -14,7 +14,7 @@ export default function Invitation() {
     const { pathname, search, hash } = useLocation();
     const { "*": id } = useParams();
     const token = invitationLink(pathname, hash, search);
-    const { user, authLoading, session } = useContext(AuthContext);
+    const { user, authLoading, restoreFailed, session } = useContext(AuthContext);
     const [attempt, setAttempt] = useState(0);
     const retry = () => setAttempt(value => value + 1);
 
@@ -22,6 +22,7 @@ export default function Invitation() {
     if (token) content = <Exchange key={`${token}-${attempt}`} token={token} retry={retry} />;
     else if (!/^[a-f0-9]{24}$/.test(id)) content = <Unavailable />;
     else if (authLoading) content = <Loading />;
+    else if (restoreFailed) content = <Unavailable retry={() => window.location.reload()} />;
     else if (!session) content = <Navigate replace to={`/login?invite=${id}`} />;
     else content = <Review key={`${id}-${user._id}-${attempt}`} id={id} retry={retry} />;
 

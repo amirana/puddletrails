@@ -46,3 +46,29 @@ test("refresh checks the account, rotates atomically, and respects logout", asyn
     await logout(id, refreshToken);
     await assert.rejects(refresh(refreshToken, id), { statusCode: 401 });
 });
+
+test("production refresh migrates the cookie and logout clears both forms", async t => {
+    const controller = await import("../src/modules/auth/auth.controller.js");
+    const env = process.env;
+    t.after(() => { process.env = env; });
+    process.env = { ...env, NODE_ENV: "production" };
+    t.mock.method(User, "updateOne", async () => ({ matchedCount: 1 }));
+    const calls = [];
+    const res = {
+        clearCookie(name, options) { calls.push(["clear", name, options]); },
+        cookie(name, value, options) { calls.push(["set", name, options]); },
+        status() { return this; }, json() {},
+    };
+    const req = { cookies: { refreshToken: generateRefreshToken({ id }) }, user: { id } };
+    await controller.refreshToken(req, res);
+    await controller.logout(req, res);
+    assert.deepEqual(calls.map(([op, name, options]) => [op, name, options.partitioned]), [
+        ["clear", "refreshToken", false], ["set", "refreshToken", true],
+        ["clear", "refreshToken", false], ["clear", "refreshToken", true],
+    ]);
+    for (const [, , options] of calls) {
+        assert.ok(options.httpOnly && options.secure);
+        assert.equal(options.sameSite, "none");
+    }
+    assert.equal(calls[1][2].maxAge, 7 * 86400000);
+});

@@ -1,4 +1,4 @@
-import { withCookieLock } from "./session.js";
+import { withReadyApi } from "./session.js";
 
 const register = async (data) => {
     const response = await fetch(
@@ -36,9 +36,9 @@ const resendVerificationEmail = async (email, invitationId) => {
     return result;
 };
 
-const login = (data) => withCookieLock(async () => {
+const login = (data) => withReadyApi(async () => {
     const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/auth/login`,
+        `${import.meta.env?.VITE_API_URL || ""}/api/auth/login`,
         {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -46,7 +46,8 @@ const login = (data) => withCookieLock(async () => {
             body: JSON.stringify(data),
         },
     );
-    const result = await response.json();
+    const result = await response.json().catch(() => null);
+    if (!result || response.status >= 500) throw new TypeError("Login service unavailable");
 
     if (!response.ok) {
         throw new Error(result.message || "Unable to log in.");

@@ -75,24 +75,30 @@ function MapPreview({ query, searchUrl, onRetry }) {
         const observer = new IntersectionObserver(async ([entry]) => {
             if (!entry.isIntersecting) return;
             observer.disconnect();
+            if (controller.signal.aborted) return;
+            if (!navigator.onLine) return fail();
+            // Load the real map in parallel. Only a definite rejection should hide it.
+            setStatus("loading");
             try {
                 const response = await fetch("/api/map-status", {
                     referrerPolicy: "origin",
                     signal: AbortSignal.any([controller.signal, AbortSignal.timeout(7000)]),
                 });
                 const { available } = await response.json();
-                if (!controller.signal.aborted && navigator.onLine) setStatus(response.ok && available ? "loading" : "failed");
-                else fail();
+                if (!controller.signal.aborted && response.ok && available === false) fail();
             } catch {
-                if (!controller.signal.aborted) fail();
+                // The iframe has its own timeout if this optional check is unreachable.
             }
         }, { rootMargin: "300px" });
         observer.observe(container.current);
+        const reconnect = () => setStatus(current => current === "failed" ? "loading" : current);
         window.addEventListener("offline", fail);
+        window.addEventListener("online", reconnect);
         return () => {
             controller.abort();
             observer.disconnect();
             window.removeEventListener("offline", fail);
+            window.removeEventListener("online", reconnect);
         };
     }, []);
 
@@ -129,8 +135,8 @@ function MapPreview({ query, searchUrl, onRetry }) {
                                 src={`https://www.google.com/maps/embed/v1/search?${params}`}
                                 referrerPolicy="strict-origin-when-cross-origin"
                                 allowFullScreen
-                                onLoad={() => setStatus("ready")}
-                                className={`relative block size-full ${status === "ready" ? "" : "invisible"}`}
+                                onLoad={() => setStatus(current => current === "loading" ? "ready" : current)}
+                                className="relative block size-full"
                             />
                         )}
                     </div>

@@ -3,12 +3,20 @@ import ApiResponse from "../../common/utils/api-response.js";
 
 const refreshCookieOptions = () => {
     const secure = process.env.NODE_ENV === "production";
-    return { httpOnly: true, secure, sameSite: secure ? "none" : "lax" };
+    return { httpOnly: true, secure, partitioned: secure, sameSite: secure ? "none" : "lax" };
+};
+
+// Remove the legacy unpartitioned cookie first so two tokens with the
+// same name never compete when the browser allows third-party cookies.
+const clearLegacyCookie = (res, options) => {
+    if (options.partitioned) res.clearCookie("refreshToken", { ...options, partitioned: false });
 };
 
 const setRefreshCookie = (res, token) => {
+    const options = refreshCookieOptions();
+    clearLegacyCookie(res, options);
     res.cookie("refreshToken", token, {
-        ...refreshCookieOptions(),
+        ...options,
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 };
@@ -54,7 +62,9 @@ const refreshToken = async (req, res) => {
 
 const logout = async (req, res) => {
     await authService.logout(req.user.id, req.cookies?.refreshToken);
-    res.clearCookie("refreshToken", refreshCookieOptions());
+    const options = refreshCookieOptions();
+    clearLegacyCookie(res, options);
+    res.clearCookie("refreshToken", options);
     ApiResponse.ok(res, "Logout successfully");
 };
 

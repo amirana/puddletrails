@@ -3,7 +3,8 @@ import { env } from "node:process";
 // Iframes do not expose Google's HTTP status. Check the same key and origin
 // with a fixed query, without proxying a traveler's search or Google's content.
 export async function checkMap(req, res, key) {
-    let available = false;
+    // null means the server couldn't determine whether the browser can load the embed.
+    let available = null;
     try {
         const origin = new URL(req.headers.referer);
         if (key && origin.host === req.headers.host && ["https:", "http:"].includes(origin.protocol)) {
@@ -14,11 +15,12 @@ export async function checkMap(req, res, key) {
                 redirect: "error",
             });
             // A plain-text rejection can also arrive as a successful HTTP response.
-            available = response.ok && /^text\/html\b/i.test(response.headers.get("content-type"));
+            if (response.ok) available = /^text\/html\b/i.test(response.headers.get("content-type"));
+            else if ([400, 401, 403].includes(response.status)) available = false;
             await response.body?.cancel();
         }
     } catch {
-        // A timeout or missing referrer should leave the external search available.
+        // A failed probe does not establish that Google rejected the iframe.
     }
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", available ? "private, max-age=60" : "no-store");

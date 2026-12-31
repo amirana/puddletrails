@@ -11,11 +11,16 @@ app.use(
     cors({
         origin: process.env.FRONTEND_URL || "http://localhost:5173",
         credentials: true,
+        maxAge: 600,
     }),
 );
 app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
+});
+app.head("/api/health", (_req, res) => res.sendStatus(204));
+app.get("/api/health", (_req, res) => {
+    res.type("text").send("PuddleTrails is ready. Return to your original tab to continue.");
 });
 app.use(["/api/trips/import", "/api/auth/register"], express.json({ limit: "2mb" }));
 app.use(express.json());

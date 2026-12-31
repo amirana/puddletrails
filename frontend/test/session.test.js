@@ -117,7 +117,10 @@ test("an expired cookie prompts once, and closing the session prevents pending r
 });
 
 test("missing cookies during startup and logout never open a login prompt", async t => {
-    t.mock.method(globalThis, "fetch", async path => path.endsWith("/refresh") ? denied() : expired());
+    t.mock.method(globalThis, "fetch", async path => {
+        if (path === "/api/health") return new Response(null, { status: 204 });
+        return path.endsWith("/refresh") ? denied() : expired();
+    });
     await assert.rejects(restoreSession(), { status: 401 });
     await createSession("old", "alice", assert.fail).logout();
 });

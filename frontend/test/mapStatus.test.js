@@ -19,7 +19,16 @@ test("map check sends only the site origin and reports Google errors without exp
     await checkMap({ headers }, res, "test");
     assert.deepEqual(res.result, { available: true });
     await checkMap({ headers }, res, "");
-    assert.deepEqual(res.result, { available: false });
+    assert.deepEqual(res.result, { available: null });
     await checkMap({ headers: { ...headers, host: "other.org" } }, res, "test");
     assert.equal(probe.mock.callCount(), 3);
+    assert.deepEqual(res.result, { available: null });
+    for (const status of [429, 503]) {
+        probe.mock.mockImplementation(async () => new Response(null, { status }));
+        await checkMap({ headers }, res, "test");
+        assert.deepEqual(res.result, { available: null });
+    }
+    probe.mock.mockImplementation(async () => { throw new Error("timeout"); });
+    await checkMap({ headers }, res, "test");
+    assert.deepEqual(res.result, { available: null });
 });

@@ -13,8 +13,9 @@ function AuthProvider({ children }) {
     const [session, setSession] = useState(null);
     const [challenge, setChallenge] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
+    const [restoreFailed, setRestoreFailed] = useState(false);
     const current = useRef(null);
-    const restoreStarted = useRef(false);
+    const startup = useRef(null);
 
     const location = useLocation();
     useEffect(() => {
@@ -27,25 +28,28 @@ function AuthProvider({ children }) {
             new Promise((resolve, reject) => setChallenge({ resolve, reject })),
         );
         current.current = next;
+        setRestoreFailed(false);
         setSession(next);
         setUser(user);
         if (isPostHogConfigured) posthog.identify(user._id);
     }, []);
 
     useEffect(() => {
-        if (restoreStarted.current) return;
-        restoreStarted.current = true;
-        restoreSession().then(data => {
-            if (current.current) return;
+        if (startup.current) return;
+        startup.current = new AbortController();
+        const { signal } = startup.current;
+        restoreSession(signal).then(data => {
+            if (signal.aborted || current.current) return;
             startSession(data);
             posthogLogger.info("authenticated session restored", { operation: "session_restore" });
         }).catch(error => {
             // No refresh cookie is normal on a first visit.
-            if (error.status !== 401) console.error(error.message);
+            if (!signal.aborted && error.status !== 401 && !current.current) setRestoreFailed(true);
         }).finally(() => setAuthLoading(false));
     }, [startSession]);
 
     async function login(data) {
+        startup.current?.abort();
         const result = await auth.login(data);
         if (isPostHogConfigured && user && user._id !== result.data.user._id) posthog.reset();
         startSession(result.data);
@@ -80,7 +84,7 @@ function AuthProvider({ children }) {
     }
 
     return (
-        <AuthContext.Provider value={{ user, session, login, logout, updateProfile, updateAvatar, authLoading }}>
+        <AuthContext.Provider value={{ user, session, login, logout, updateProfile, updateAvatar, authLoading, restoreFailed }}>
             {children}
             {challenge && (
                 <SessionDialog user={user} onSignOut={clearSession} onResume={token => {
